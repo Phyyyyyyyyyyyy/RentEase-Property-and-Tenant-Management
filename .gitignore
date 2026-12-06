@@ -21,3 +21,4 @@ backend/rentease.sqlite3*
 
 # Presentation demo database and uploads
 presentation/demo-data/
+presentation/test-data/
