@@ -31,3 +31,11 @@
 **After** — The property page explains the restriction and disables application submission. The API checks the tenant's current tenancy on submission and approval. Expired and terminated leases allow new applications. If an owner later tries to reactivate an expired lease after the tenant started another rental, the renewal is refused.
 
 **Verify** — As a tenant with an active rental, open another vacant property and try to submit through the API. Check that the UI explains the restriction and the API refuses the request. After the lease expires or is terminated, try again.
+
+## 5. Move application endpoints to the Applications module
+
+**Before** — The property controller handled rental applications alongside browsing and property management.
+
+**After** — The upstream backend refactor moved submission, listing, editing, withdrawal, and owner or manager decisions to `leasing/controller/ApplicationsController`. This change records the new module and checks all seven routes. The existing API URLs, HTTP methods, and role permissions continue to work.
+
+**Verify** — Run the routing check, then exercise the existing tenant and owner application flows through their current URLs.
