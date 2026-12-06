@@ -23,3 +23,11 @@
 **After** — The owner and any assigned property manager receive an in-app notification identifying the tenant and unit, with a link to withdrawn applications. The status change and notification are saved together. A duplicate request sends no second notification.
 
 **Verify** — Withdraw a pending application and open the notification as the owner. It opens the Withdrawn tab. Repeat the withdrawal request and check that the inbox still contains a single withdrawal notice.
+
+## 4. Block applications while the tenant has an active rental
+
+**Before** — A tenant could apply for a different vacant unit while renting. An earlier pending application could also be approved while the tenant had an active rental.
+
+**After** — The property page explains the restriction and disables application submission. The API checks the tenant's current tenancy on submission and approval. Expired and terminated leases allow new applications. If an owner later tries to reactivate an expired lease after the tenant started another rental, the renewal is refused.
+
+**Verify** — As a tenant with an active rental, open another vacant property and try to submit through the API. Check that the UI explains the restriction and the API refuses the request. After the lease expires or is terminated, try again.

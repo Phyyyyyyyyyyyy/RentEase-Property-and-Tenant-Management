@@ -40,7 +40,7 @@ export default function PropertyDetail() {
 }
 
 function PropertyDetailView({ data }) {
-  const { property, owner, units, pending_unit_ids: pendingIds } = data;
+  const { property, owner, units, pending_unit_ids: pendingIds, application_block_reason: blockReason } = data;
   const { flash } = useFlash();
   const { refreshBadges } = useAuth();
   const navigate = useNavigate();
@@ -49,6 +49,7 @@ function PropertyDetailView({ data }) {
 
   const onSubmit = (e) => {
     e.preventDefault();
+    if (!data.can_apply) return;
     form.submit(async (values) => {
       const result = await api(`/browse/${property.id}/apply/`, {
         method: 'POST', body: { ...values, preferred_move_in: values.preferred_move_in || null },
@@ -81,13 +82,14 @@ function PropertyDetailView({ data }) {
             {units.map((unit) => {
               const applied = pendingIds.includes(unit.id);
               const checked = String(form.values.unit) === String(unit.id);
-              const state = !unit.is_vacant
+              const canSelect = unit.is_vacant && !applied && !blockReason;
+              const state = !canSelect
                 ? 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-60'
                 : checked ? 'border-brand bg-brand-50/70 ring-2 ring-brand/20' : 'border-slate-200 hover:border-brand-300 hover:bg-brand-50/40';
               return (
                 <label key={unit.id} className={`!flex cursor-pointer items-center gap-4 rounded-xl border p-4 transition ${state}`}>
                   <input type="radio" name="unit" value={unit.id} className="!w-auto accent-brand"
-                    disabled={!unit.is_vacant || applied} checked={checked}
+                    disabled={!canSelect} checked={checked}
                     onChange={() => form.setValue('unit', unit.id)} />
                   <div className="flex-1">
                     <strong className="block text-sm text-slate-900">{unit.name}</strong>
@@ -104,9 +106,9 @@ function PropertyDetailView({ data }) {
               );
             })}
             {units.length === 0 && <p className="m-0 py-8 text-center text-sm text-slate-400">This property has no units listed yet.</p>}
-            {units.length > 0 && !data.can_apply && (
+            {(blockReason || (units.length > 0 && !data.can_apply)) && (
               <p className="m-0 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">
-                All units here are occupied right now, so you can't apply yet. It will show as vacant in Browse when a unit frees up.
+                {blockReason || "All units here are occupied right now, so you can't apply yet."}
               </p>
             )}
             {errors.unit?.map((m) => <p key={m} className="m-0 text-xs font-medium text-red-600">{m}</p>)}

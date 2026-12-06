@@ -93,6 +93,13 @@ public class LeaseService {
 
     // ------------------------------------------------------------- tenant
 
+    /** Whether the tenant already has an active rental, including older lease-less tenancies. */
+    public boolean hasActiveTenancy(long tenantId, String day) {
+        List<Tenancy> rentals = tenancies.find(Filter.tenant(tenantId));
+        Map<Long, Long> latest = applications.latestApprovedByUnit(rentals.stream().map(Tenancy::unitId).toList());
+        return rentals.stream().anyMatch(rental -> rental.isActive(latest.get(rental.unitId()), day));
+    }
+
     /** The tenant's tenancies that have a lease, newest approval first. */
     public List<Tenancy> tenantLeases(long tenantId) {
         return tenancies.find(Filter.tenant(tenantId)).stream().filter(t -> t.lease() != null).toList();
@@ -120,8 +127,10 @@ public class LeaseService {
 
     /** Extends a lease to a later end date, optionally at a new rent for months not billed yet. Returns the message. */
     public String renew(long leaseId, User user, Form form) {
-        long unitId = runnerTenancyByLease(leaseId, user).unitId();
+        Tenancy existing = runnerTenancyByLease(leaseId, user);
+        long unitId = existing.unitId();
         return db.tx(() -> {
+            applications.lockTenant(existing.tenantId());
             units.lock(unitId);
             Tenancy tenancy = runnerTenancyByLease(leaseId, user);
             Lease lease = tenancy.lease();
@@ -143,6 +152,9 @@ public class LeaseService {
             if (rent != null && form.ok("monthly_rent") && rent <= 0) form.error("monthly_rent", "Monthly rent must be greater than zero.");
             form.check();
             String updatedState = endDate.compareTo(today) >= 0 ? "active" : "expired";
+            if (state.equals("expired") && updatedState.equals("active") && hasActiveTenancy(tenancy.tenantId(), today)) {
+                throw ApiException.fail("This tenant already has an active rental.");
+            }
             leases.renew(lease.id(), endDate, rent != null ? rent : lease.monthlyRent(), updatedState, Fmt.nowIso());
             if (state.equals("expired") && updatedState.equals("active")) {
                 units.markOccupiedIfVacant(unitId);

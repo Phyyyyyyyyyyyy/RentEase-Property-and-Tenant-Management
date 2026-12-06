@@ -122,6 +122,11 @@ public class ApplicationRepository {
             reason, now, unitId, exceptId).stream().map(o -> o.lng("tenant_id")).toList();
     }
 
+    /** Serialize operations that may grant this tenant an active rental. */
+    public void lockTenant(long tenantId) {
+        db.get("SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE", tenantId);
+    }
+
     /** For each unit, the id of the most recently approved application (its current tenancy). */
     public Map<Long, Long> latestApprovedByUnit(Collection<Long> unitIds) {
         Map<Long, Long> latest = new HashMap<>();

@@ -34,6 +34,7 @@ import com.rentease.util.Fmt;
 public class ApplicationService {
     private static final String INVALID_CHOICE = "Select a valid choice. That choice is not one of the available choices.";
     private static final String ALREADY_PENDING = "You already have a pending application for this unit.";
+    private static final String ACTIVE_RENTAL_MESSAGE = "You already have an active rental. You can apply after it ends.";
     private static final String NOT_PENDING = "Only pending applications can be approved or rejected.";
 
     private final Db db;
@@ -66,35 +67,45 @@ public class ApplicationService {
         return applications.pendingUnitIds(tenantId, propertyId);
     }
 
+    /** The reason this tenant cannot apply, or null if their tenancy allows it. */
+    public String applicationBlockReason(long tenantId) {
+        return leases.hasActiveTenancy(tenantId, Fmt.today()) ? ACTIVE_RENTAL_MESSAGE : null;
+    }
+
     /** A tenant applies for a vacant unit of a property. Returns the new application's id and the message. */
     public Map<String, Object> apply(long propertyId, User user, Form form) {
         Property prop = properties.findById(propertyId).orElseThrow(ApiException::notFound);
-        String unitId = form.text("unit");
-        if (!form.ok("unit")) form.errors().put("unit", new ArrayList<>(List.of("Please choose a vacant unit.")));
-        Unit unit = null;
-        if (!unitId.isEmpty()) {
-            // Only this property's vacant units can be chosen.
-            if (unitId.matches("\\d{1,15}")) unit = units.findVacantInProperty(Long.parseLong(unitId), prop.id()).orElse(null);
-            if (unit == null) form.error("unit", INVALID_CHOICE);
-        }
-        String moveIn = moveInDate(form);
-        String message = form.optionalText("message", null);
-        if (unit != null && applications.hasPending(user.id(), unit.id())) form.formError(ALREADY_PENDING);
-        form.check();
-        long applicationId;
-        try {
-            String now = Fmt.nowIso();
-            applicationId = applications.insert(user.id(), unit.id(), message, moveIn, now);
-        } catch (RuntimeException error) {
-            if (Db.isUniqueViolation(error)) throw ApiException.formErrors(Map.of("non_field_errors", List.of(ALREADY_PENDING)));
-            throw error;
-        }
-        notifications.notify(notifications.runnersOfUnit(unit.id()), "application",
-            user.displayName() + " applied for " + unit.name() + " at " + prop.name() + ".", "/owner/applications");
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("id", applicationId);
-        result.put("message", "Application for " + unit.name() + " submitted. The owner will review it soon.");
-        return result;
+        return db.tx(() -> {
+            applications.lockTenant(user.id());
+            String blockReason = applicationBlockReason(user.id());
+            if (blockReason != null) throw ApiException.fail(blockReason);
+            String unitId = form.text("unit");
+            if (!form.ok("unit")) form.errors().put("unit", new ArrayList<>(List.of("Please choose a vacant unit.")));
+            Unit unit = null;
+            if (!unitId.isEmpty()) {
+                // Only this property's vacant units can be chosen.
+                if (unitId.matches("\\d{1,15}")) unit = units.lockVacantInProperty(Long.parseLong(unitId), prop.id()).orElse(null);
+                if (unit == null) form.error("unit", INVALID_CHOICE);
+            }
+            String moveIn = moveInDate(form);
+            String message = form.optionalText("message", null);
+            if (unit != null && applications.hasPending(user.id(), unit.id())) form.formError(ALREADY_PENDING);
+            form.check();
+            long applicationId;
+            try {
+                String now = Fmt.nowIso();
+                applicationId = applications.insert(user.id(), unit.id(), message, moveIn, now);
+            } catch (RuntimeException error) {
+                if (Db.isUniqueViolation(error)) throw ApiException.formErrors(Map.of("non_field_errors", List.of(ALREADY_PENDING)));
+                throw error;
+            }
+            notifications.notify(notifications.runnersOfUnit(unit.id()), "application",
+                user.displayName() + " applied for " + unit.name() + " at " + prop.name() + ".", "/owner/applications");
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("id", applicationId);
+            result.put("message", "Application for " + unit.name() + " submitted. The owner will review it soon.");
+            return result;
+        });
     }
 
     /** Filtering by tenant means a tenant can only see and edit their own applications (404 otherwise). */
@@ -189,6 +200,12 @@ public class ApplicationService {
                 notifications.notify(a.lng("tenant_id"), "application",
                     "Your application for " + where + " was not approved: " + reason, "/applications");
                 return tenantName + "'s application for " + a.str("unit_name") + " rejected.";
+            }
+
+            long tenantId = a.num("tenant_id");
+            applications.lockTenant(tenantId);
+            if (leases.hasActiveTenancy(tenantId, Fmt.today())) {
+                throw ApiException.fail("This tenant already has an active rental.");
             }
 
             // Each update only applies if the row is still in the expected state, so two approvals

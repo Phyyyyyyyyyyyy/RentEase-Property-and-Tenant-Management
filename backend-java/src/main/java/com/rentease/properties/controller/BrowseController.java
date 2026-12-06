@@ -65,7 +65,9 @@ public class BrowseController {
         result.put("owner", ownerJson);
         result.put("units", unitList.stream().map(PropertyJson::unit).toList());
         result.put("pending_unit_ids", applications.pendingUnitIds(user.id(), prop.id()));
-        result.put("can_apply", unitList.stream().anyMatch(Unit::isVacant));
+        String blockReason = applications.applicationBlockReason(user.id());
+        result.put("can_apply", blockReason == null && unitList.stream().anyMatch(Unit::isVacant));
+        result.put("application_block_reason", blockReason);
         return result;
     }
 }

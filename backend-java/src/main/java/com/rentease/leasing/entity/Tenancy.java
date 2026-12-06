@@ -24,6 +24,12 @@ public record Tenancy(long id, long tenantId, long unitId, String preferredMoveI
     /** The parts of the property a tenancy needs. */
     public record PropertyInfo(long id, String name) {}
 
+    /** An occupied unit's latest tenancy is active through the lease end date. */
+    public boolean isActive(Long latestApplicationId, String day) {
+        return "occupied".equals(unit.status()) && Long.valueOf(id).equals(latestApplicationId)
+            && (lease == null || lease.stateOn(day).equals("active"));
+    }
+
     /** First day the tenant is renting: the preferred move-in date, but never before approval. */
     public static String tenancyStart(String approvedAt, String preferredMoveIn) {
         if (approvedAt == null || approvedAt.isEmpty()) return null;

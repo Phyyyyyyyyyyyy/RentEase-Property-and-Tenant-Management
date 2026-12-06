@@ -82,8 +82,7 @@ public class BillingService {
      * unit, and its lease (if it has one) is neither terminated nor expired.
      */
     public static boolean isActive(Tenancy t, Map<Long, Long> latest, String day) {
-        return "occupied".equals(t.unit().status()) && Long.valueOf(t.id()).equals(latest.get(t.unitId()))
-            && (t.lease() == null || t.lease().stateOn(day).equals("active"));
+        return t.isActive(latest.get(t.unitId()), day);
     }
 
     /**
