@@ -14,7 +14,7 @@ import com.rentease.config.AppConfig;
 import com.rentease.db.Db;
 import com.rentease.db.Row;
 import com.rentease.db.Schema;
-import com.rentease.domain.Users;
+import com.rentease.accounts.service.Users;
 import com.rentease.http.RateLimits;
 import com.rentease.util.Fmt;
 

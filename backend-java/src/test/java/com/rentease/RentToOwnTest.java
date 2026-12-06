@@ -12,12 +12,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.rentease.db.Row;
-import com.rentease.domain.Billing;
-import com.rentease.domain.Billing.Filter;
-import com.rentease.domain.Billing.Ledger;
-import com.rentease.domain.Billing.Line;
-import com.rentease.domain.Billing.Tenancy;
-import com.rentease.domain.Users;
+import com.rentease.payments.service.BillingService;
+import com.rentease.leasing.repository.TenancyRepository.Filter;
+import com.rentease.payments.entity.Ledger;
+import com.rentease.payments.entity.Ledger.Line;
+import com.rentease.leasing.entity.Tenancy;
+import com.rentease.accounts.service.Users;
 import com.rentease.support.ApiTest;
 import com.rentease.support.Response;
 import com.rentease.util.Fmt;
@@ -25,7 +25,7 @@ import com.rentease.util.Fmt;
 /** Port of backend/test/rent-to-own.test.js. */
 class RentToOwnTest extends ApiTest {
     @Autowired
-    Billing billing;
+    BillingService billing;
 
     Row owner;
     Row tenant;
@@ -153,7 +153,7 @@ class RentToOwnTest extends ApiTest {
         assertThat(unit.str("unit.payment_terms")).isEqualTo("Every 2 months");
         Tenancy t = approved(rent("name", "202", "payment_interval_months", 2));
         assertThat(t.lease().paymentIntervalMonths()).isEqualTo(2);
-        String thisMonth = Billing.monthStart(Fmt.today());
+        String thisMonth = BillingService.monthStart(Fmt.today());
         String fiveMonthsOn = Fmt.addMonths(thisMonth, 4);
         Ledger ledger = billing.buildLedger(t, true, fiveMonthsOn);
         assertThat(ledger.lines().stream().map(l -> List.<Object>of(l.charge().str("period"), l.amount(), l.months())).toList())

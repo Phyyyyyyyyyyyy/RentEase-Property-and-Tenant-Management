@@ -11,8 +11,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import com.rentease.auth.Passwords;
 import com.rentease.db.Row;
-import com.rentease.domain.Bootstrap;
-import com.rentease.domain.Seed;
+import com.rentease.setup.Bootstrap;
+import com.rentease.setup.Seed;
 import com.rentease.support.ApiTest;
 import com.rentease.support.Response;
 

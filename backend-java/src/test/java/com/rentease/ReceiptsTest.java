@@ -10,7 +10,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.rentease.db.Row;
-import com.rentease.domain.Billing;
+import com.rentease.payments.service.BillingService;
 import com.rentease.support.ApiTest;
 import com.rentease.support.Response;
 import com.rentease.util.Fmt;
@@ -27,7 +27,7 @@ class ReceiptsTest extends ApiTest {
         tenant = makeUser("tenant", "tenant");
         Row prop = makeProperty(owner, "Lahug", "address", "A");
         Row unit = makeUnit(prop, "101", 8000, "occupied");
-        String start = Billing.monthStart(Fmt.addDays(Billing.monthStart(Fmt.today()), -1)); // last month: two bills
+        String start = BillingService.monthStart(Fmt.addDays(BillingService.monthStart(Fmt.today()), -1)); // last month: two bills
         tenancy = makeApplication(tenant, unit, "status", "approved", "approved_at", start + "T02:00:00.000Z");
         client.login(tenant);
     }

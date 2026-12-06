@@ -22,7 +22,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.rentease.db.Row;
-import com.rentease.domain.Billing;
+import com.rentease.payments.service.BillingService;
 import com.rentease.support.ApiTest;
 import com.rentease.support.Client;
 import com.rentease.support.Client.FilePart;
@@ -61,7 +61,7 @@ class SecurityTest extends ApiTest {
         prop = makeProperty(owner, "Lahug Apartments", "address", "Salinas Dr");
         vacant = makeUnit(prop, "101", 8500);
         occupied = makeUnit(prop, "102", 8000, "occupied");
-        String approvedAt = Billing.monthStart(Fmt.addDays(Billing.monthStart(Fmt.today()), -1)) + "T02:00:00.000Z";
+        String approvedAt = BillingService.monthStart(Fmt.addDays(BillingService.monthStart(Fmt.today()), -1)) + "T02:00:00.000Z";
         tenancy = makeApplication(tenant, occupied, "status", "approved", "approved_at", approvedAt);
     }
 
