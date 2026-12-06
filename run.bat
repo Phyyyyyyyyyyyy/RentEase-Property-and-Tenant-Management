@@ -19,10 +19,10 @@ rem Fill that one with the demo accounts and properties (never a database set in
 if not defined DATABASE_URL if not exist "backend-java\.env" if not exist ".env" set SEED_DEMO_DATA=true
 
 echo Starting the API. The first start downloads Maven and the libraries it needs, which takes a few minutes.
-start "RentEase API (Java)" cmd /k "cd backend-java && mvnw.cmd -q spring-boot:run"
+start "RentEase API (Java)" cmd /k "cd backend-java && call .\mvnw.cmd -q spring-boot:run"
 start "RentEase web (React)" cmd /k "cd frontend && npm run dev"
 echo Opening RentEase at http://localhost:5173/ ...
-timeout /t 5 >nul
+"%SystemRoot%\System32\ping.exe" -n 6 127.0.0.1 >nul
 start "" http://localhost:5173/
 exit /b 0
 

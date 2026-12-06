@@ -1,0 +1,11 @@
+{
+  "name": "rentease",
+  "private": true,
+  "description": "Shortcuts so npm commands work from the repo root. The app itself lives in frontend/ (React) and backend-java/ (API).",
+  "scripts": {
+    "start": "presentation\\run-demo.bat",
+    "demo": "presentation\\run-demo.bat",
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build"
+  }
+}
