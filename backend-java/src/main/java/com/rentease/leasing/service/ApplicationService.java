@@ -117,11 +117,16 @@ public class ApplicationService {
 
     /** The tenant withdraws a pending application. Returns the message. */
     public String withdraw(long id, User user) {
-        Row a = ownApplication(id, user);
-        if (!applications.setStatusIfPending(a.id(), "withdrawn", Fmt.nowIso())) {
-            throw ApiException.fail("Only pending applications can be withdrawn.");
-        }
-        return "Application for " + a.str("unit_name") + " withdrawn.";
+        return db.tx(() -> {
+            Row a = ownApplication(id, user);
+            if (!applications.withdraw(a.id(), Fmt.nowIso())) {
+                throw ApiException.fail("Only pending applications can be withdrawn.");
+            }
+            notifications.notify(notifications.runnersOfUnit(a.num("unit_id")), "application",
+                user.displayName() + " withdrew their application for " + a.str("unit_name") + " at " + a.str("property_name") + ".",
+                "/owner/applications?status=withdrawn");
+            return "Application for " + a.str("unit_name") + " withdrawn.";
+        });
     }
 
     // ------------------------------------------------------- lists with tabs

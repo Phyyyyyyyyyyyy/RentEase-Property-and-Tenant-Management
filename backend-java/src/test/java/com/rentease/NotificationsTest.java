@@ -60,6 +60,26 @@ class NotificationsTest extends ApiTest {
     }
 
     @Test
+    @DisplayName("notifies the owner and manager once when a tenant withdraws a pending application")
+    void withdrawalNotice() {
+        Row application = makeApplication(tenant, unit);
+        client.login(tenant);
+        String path = "/applications/" + application.id() + "/withdraw/";
+        assertThat(client.post(path).status()).isEqualTo(200);
+        assertThat(client.post(path).status()).isEqualTo(400);
+        assertThat(reload("applications", application).str("status")).isEqualTo("withdrawn");
+
+        for (Row recipient : List.of(owner, manager)) {
+            assertThat(inbox(recipient)).singleElement().satisfies(notice -> {
+                assertThat(notice.str("type")).isEqualTo("application");
+                assertThat(notice.str("message")).contains("Tenant Test withdrew their application for 101 at Lahug");
+                assertThat(notice.str("link")).isEqualTo("/owner/applications?status=withdrawn");
+            });
+        }
+        assertThat(inbox(tenant)).isEmpty();
+    }
+
+    @Test
     @DisplayName("tells the owner about GCash payments and the tenant about the decision")
     void paymentNotices() {
         Row tenancy = makeApplication(tenant, unit, "status", "approved", "approved_at", Fmt.nowIso());

@@ -15,3 +15,11 @@
 **After** — Owners and property managers enter a reason of up to 255 characters for a manual rejection. The tenant receives that reason in the notification and can read it in My Applications. Automatically rejected applications record that the unit has been rented. Older rejections with no recorded reason remain visible.
 
 **Verify** — Try to reject an application with a blank reason, then reject it with a valid reason. Check the tenant's notification and application card. Approve another application for a unit with multiple applicants and check the other applicant's recorded reason.
+
+## 3. Notify property staff of withdrawals
+
+**Before** — Withdrawing a pending application updated its status without alerting the owner.
+
+**After** — The owner and any assigned property manager receive an in-app notification identifying the tenant and unit, with a link to withdrawn applications. The status change and notification are saved together. A duplicate request sends no second notification.
+
+**Verify** — Withdraw a pending application and open the notification as the owner. It opens the Withdrawn tab. Repeat the withdrawal request and check that the inbox still contains a single withdrawal notice.

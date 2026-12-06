@@ -96,9 +96,9 @@ public class ApplicationRepository {
             preferredMoveIn, message, now, id) != 0;
     }
 
-    /** Moves a pending application to `status` (withdrawn or rejected). False if it is no longer pending. */
-    public boolean setStatusIfPending(long id, String status, String now) {
-        return db.run("UPDATE applications SET status = ?, updated_at = ? WHERE id = ? AND status = 'pending'", status, now, id) != 0;
+    /** Withdraw one pending application. False if it is no longer pending. */
+    public boolean withdraw(long id, String now) {
+        return db.run("UPDATE applications SET status = 'withdrawn', updated_at = ? WHERE id = ? AND status = 'pending'", now, id) != 0;
     }
 
     /** Approves a pending application. False if it is no longer pending. */
