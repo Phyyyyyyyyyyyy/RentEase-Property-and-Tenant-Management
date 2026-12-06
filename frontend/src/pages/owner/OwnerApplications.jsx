@@ -15,11 +15,15 @@ export default function OwnerApplications() {
   const { data, error, reload } = useApi(`/owner/applications/?status=${status}`);
   const { run, busyKey, justDone } = useAction();
 
-  const decide = (app, decision) => {
-    const question = decision === 'approve'
-      ? `Approve ${app.tenant.full_name} for ${app.unit.name}? The unit will be marked occupied and other pending applications for it will be rejected.`
-      : 'Reject this application?';
-    run(`${decision}-${app.id}`, `/owner/applications/${app.id}/${decision}/`, { confirm: question, onDone: reload });
+  const approve = (app) => run(`approve-${app.id}`, `/owner/applications/${app.id}/approve/`, {
+    confirm: `Approve ${app.tenant.full_name} for ${app.unit.name}? The unit will be marked occupied and other pending applications for it will be rejected.`,
+    onDone: reload,
+  });
+
+  const reject = (event, app) => {
+    event.preventDefault();
+    const reason = new FormData(event.currentTarget).get('reason').trim();
+    run(`reject-${app.id}`, `/owner/applications/${app.id}/reject/`, { body: { reason }, onDone: reload });
   };
 
   const emptyTitle = data?.status === 'pending' ? 'No applications waiting for review'
@@ -55,20 +59,28 @@ export default function OwnerApplications() {
                       {app.preferred_move_in && ` · Move-in ${formatDate(app.preferred_move_in, 'M j, Y')}`}
                       {app.status === 'pending' && !app.unit.is_vacant && <> · <span className="font-semibold text-red-600">Unit is now occupied</span></>}
                     </p>
+                    {app.rejection_reason && <p className="m-0 mt-2 whitespace-pre-line break-words text-xs text-slate-700"><strong>Rejection reason</strong> {app.rejection_reason}</p>}
                     {app.message && <p className="m-0 mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">“{app.message}”</p>}
                   </div>
                 </div>
                 {app.status === 'pending' && (
-                  <div className="flex gap-2 lg:flex-col">
-                    <BusyButton type="button" busy={busyKey === `approve-${app.id}`} busyText="Approving…" onClick={() => decide(app, 'approve')}
+                  <div className="grid gap-2 lg:min-w-48">
+                    <BusyButton type="button" busy={busyKey === `approve-${app.id}`} busyText="Approving…" onClick={() => approve(app)}
                       disabled={!app.unit.is_vacant} title={app.unit.is_vacant ? undefined : 'Unit is occupied'}
                       className="w-full cursor-pointer rounded-lg border-0 bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
                       Approve
                     </BusyButton>
-                    <BusyButton type="button" busy={busyKey === `reject-${app.id}`} busyText="Rejecting…" onClick={() => decide(app, 'reject')}
-                      className="w-full cursor-pointer rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-bold text-red-700 hover:bg-red-100">
-                      Reject
-                    </BusyButton>
+                    <form className="grid gap-2" onSubmit={(event) => reject(event, app)}>
+                      <label className="grid gap-1 text-xs text-slate-700">
+                        <span>Reason for rejection</span>
+                        <input name="reason" required maxLength={255}
+                          className="min-w-0 rounded-lg border border-line px-2.5 py-1.5" />
+                      </label>
+                      <BusyButton busy={busyKey === `reject-${app.id}`} busyText="Rejecting…"
+                        className="w-full cursor-pointer rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-bold text-red-700 hover:bg-red-100">
+                        Reject
+                      </BusyButton>
+                    </form>
                   </div>
                 )}
               </article>

@@ -163,7 +163,7 @@ public class ApplicationService {
     // ---------------------------------------------------------- the decision
 
     /** The owner or manager approves or rejects a pending application. Returns the message. */
-    public String decide(long id, String decision, User user) {
+    public String decide(long id, String decision, User user, Object rejectionReason) {
         if (!decision.equals("approve") && !decision.equals("reject")) throw ApiException.notFound();
         return db.tx(() -> {
             Row a = applications.findRunView(id, user.id()).orElseThrow(ApiException::notFound);
@@ -174,9 +174,15 @@ public class ApplicationService {
             long unitId = a.num("unit_id");
 
             if (decision.equals("reject")) {
-                if (!applications.setStatusIfPending(a.id(), "rejected", now)) throw ApiException.fail(NOT_PENDING);
-                notifications.notify(a.lng("tenant_id"), "application", "Your application for " + where + " was not approved.",
-                    "/applications");
+                Form form = new Form(rejectionReason == null ? Map.of() : Map.of("reason", rejectionReason));
+                String reason = form.text("reason", 255);
+                if (rejectionReason != null && !(rejectionReason instanceof String)) {
+                    form.error("reason", "Enter a text reason.");
+                }
+                form.check("Enter a rejection reason of up to 255 characters.");
+                if (!applications.reject(a.id(), reason, now)) throw ApiException.fail(NOT_PENDING);
+                notifications.notify(a.lng("tenant_id"), "application",
+                    "Your application for " + where + " was not approved: " + reason, "/applications");
                 return tenantName + "'s application for " + a.str("unit_name") + " rejected.";
             }
 
@@ -191,9 +197,11 @@ public class ApplicationService {
             notifications.notify(a.lng("tenant_id"), "application", "Your application for " + where
                 + " was approved! Your lease and rent are on the Rent & Payments page.", "/payments");
             // The unit is taken now, so every other pending application for it is rejected.
-            notifications.notify(applications.otherPendingTenants(unitId, a.id()), "application", "Your application for " + where
-                + " was not approved: the unit has been rented.", "/applications");
-            int rejected = applications.rejectOtherPending(unitId, a.id(), now);
+            String reason = "the unit has been rented.";
+            List<Long> others = applications.rejectOtherPending(unitId, a.id(), reason, now);
+            notifications.notify(others, "application", "Your application for " + where
+                + " was not approved: " + reason, "/applications");
+            int rejected = others.size();
             String note = rejected != 0
                 ? " " + rejected + " other pending application" + (rejected != 1 ? "s were" : " was") + " rejected."
                 : "";

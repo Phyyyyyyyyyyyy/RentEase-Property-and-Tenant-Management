@@ -83,8 +83,9 @@ public class ApplicationsController {
 
     @Endpoint(roles = {"owner", "manager"})
     @PostMapping("/api/owner/applications/{id}/{decision}/")
-    public Map<String, Object> decide(@PathVariable String id, @PathVariable String decision, @CurrentUser User user) {
+    public Map<String, Object> decide(@PathVariable String id, @PathVariable String decision, @CurrentUser User user,
+                                      RequestData body) {
         if (!decision.equals("approve") && !decision.equals("reject")) throw com.rentease.http.ApiException.notFound();
-        return Map.of("message", applications.decide(Ids.parse(id), decision, user));
+        return Map.of("message", applications.decide(Ids.parse(id), decision, user, body.get("reason")));
     }
 }

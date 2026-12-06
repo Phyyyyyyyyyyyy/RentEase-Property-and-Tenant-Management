@@ -107,16 +107,19 @@ public class ApplicationRepository {
             now, now, id) != 0;
     }
 
-    /** Tenants with another pending application for the unit. */
-    public List<Long> otherPendingTenants(long unitId, long exceptId) {
-        return db.all("SELECT tenant_id FROM applications WHERE unit_id = ? AND status = 'pending' AND id <> ?", unitId, exceptId)
-            .stream().map(o -> o.lng("tenant_id")).toList();
+    /** Reject one pending application. False if it has already been decided or withdrawn. */
+    public boolean reject(long id, String reason, String now) {
+        return db.run("""
+            UPDATE applications SET status = 'rejected', rejection_reason = ?, updated_at = ?
+            WHERE id = ? AND status = 'pending'""", reason, now, id) != 0;
     }
 
-    /** Rejects every other pending application for the unit. Returns how many. */
-    public int rejectOtherPending(long unitId, long exceptId, String now) {
-        return db.run("UPDATE applications SET status = 'rejected', updated_at = ? WHERE unit_id = ? AND status = 'pending' AND id <> ?",
-            now, unitId, exceptId);
+    /** Reject other pending applications for the unit and return the affected tenants. */
+    public List<Long> rejectOtherPending(long unitId, long exceptId, String reason, String now) {
+        return db.all("""
+            UPDATE applications SET status = 'rejected', rejection_reason = ?, updated_at = ?
+            WHERE unit_id = ? AND status = 'pending' AND id <> ? RETURNING tenant_id""",
+            reason, now, unitId, exceptId).stream().map(o -> o.lng("tenant_id")).toList();
     }
 
     /** For each unit, the id of the most recently approved application (its current tenancy). */

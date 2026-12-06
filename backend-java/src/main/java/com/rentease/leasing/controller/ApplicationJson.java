@@ -20,6 +20,7 @@ public final class ApplicationJson {
         data.put("status", a.get("status"));
         data.put("status_display", RentalApplication.STATUS_LABEL.get(a.str("status")));
         data.put("message", a.get("message"));
+        data.put("rejection_reason", a.get("rejection_reason"));
         data.put("preferred_move_in", Fmt.iso(a.str("preferred_move_in")));
         data.put("created_at", Fmt.iso(a.str("created_at")));
         data.put("can_withdraw", "pending".equals(a.str("status")));

@@ -511,15 +511,29 @@ class PropertiesTest extends ApiTest {
         assertThat(decide(app1, "approve").str("message")).contains("1 other pending application was rejected");
         assertThat(List.of(reload("applications", app1).str("status"), reload("applications", app2).str("status"),
             reload("units", vacant).str("status"))).containsExactly("approved", "rejected", "occupied");
+        assertThat(reload("applications", app2).str("rejection_reason")).isEqualTo("the unit has been rented.");
     }
 
     @Test
-    @DisplayName("owner applications: rejects")
+    @DisplayName("owner rejection requires a reason and shares it with the tenant")
     void reject() {
         ownerApplications();
-        decide(app1, "reject");
+        String path = "/owner/applications/" + app1.id() + "/reject/";
+        assertThat(client.post(path, Map.of("reason", "  ")).list("errors.reason")).isNotEmpty();
+        assertThat(client.post(path, Map.of("reason", "x".repeat(256))).list("errors.reason")).isNotEmpty();
+        assertThat(reload("applications", app1).str("status")).isEqualTo("pending");
+
+        String reason = "The proposed move-in is earlier than we can accommodate.";
+        assertThat(client.post(path, Map.of("reason", " " + reason + " ")).status()).isEqualTo(200);
         assertThat(reload("applications", app1).str("status")).isEqualTo("rejected");
+        assertThat(reload("applications", app1).str("rejection_reason")).isEqualTo(reason);
         assertThat(reload("units", vacant).str("status")).isEqualTo("vacant");
+        assertThat(client.get("/owner/applications/?status=rejected").str("applications.0.rejection_reason")).isEqualTo(reason);
+
+        client.login(tenant);
+        assertThat(client.get("/applications/" + app1.id() + "/").str("application.rejection_reason")).isEqualTo(reason);
+        assertThat(pluck(client.get("/notifications/"), "notifications", "message"))
+            .anySatisfy(message -> assertThat(message).contains(reason));
     }
 
     @Test
