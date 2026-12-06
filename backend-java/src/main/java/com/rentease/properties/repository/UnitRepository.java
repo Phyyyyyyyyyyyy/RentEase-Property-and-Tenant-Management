@@ -87,8 +87,13 @@ public class UnitRepository {
         return db.run("UPDATE units SET status = 'occupied' WHERE id = ? AND status = 'vacant'", id) != 0;
     }
 
+    /** Lock the unit first when changing a lease and its occupancy in the same transaction. */
+    public void lock(long id) {
+        db.get("SELECT id FROM units WHERE id = ? FOR NO KEY UPDATE", id);
+    }
+
     public void markVacant(long id) {
-        db.run("UPDATE units SET status = 'vacant' WHERE id = ?", id);
+        db.run("UPDATE units SET status = 'vacant' WHERE id = ? AND status = 'occupied'", id);
     }
 
     /** True if the unit has a tenancy (approved application) or any payment on record. */

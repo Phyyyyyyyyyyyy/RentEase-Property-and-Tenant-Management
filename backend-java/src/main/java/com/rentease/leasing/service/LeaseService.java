@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import com.rentease.accounts.entity.User;
@@ -76,6 +77,20 @@ public class LeaseService {
         return missing.size();
     }
 
+    /** Record overdue leases and free the units still assigned to them. */
+    @Scheduled(cron = "${rentease.lease-expiry-cron:0 * * * * *}", zone = "Asia/Manila")
+    public void expireOverdue() {
+        String today = Fmt.today();
+        for (long unitId : leases.findUnitsWithOverdueLeases(today)) {
+            db.tx(() -> {
+                units.lock(unitId);
+                Long latest = applications.latestApprovedByUnit(List.of(unitId)).get(unitId);
+                List<Long> expired = leases.expireOverdueForUnit(unitId, today, Fmt.nowIso());
+                if (latest != null && expired.contains(latest)) units.markVacant(unitId);
+            });
+        }
+    }
+
     // ------------------------------------------------------------- tenant
 
     /** The tenant's tenancies that have a lease, newest approval first. */
@@ -105,46 +120,62 @@ public class LeaseService {
 
     /** Extends a lease to a later end date, optionally at a new rent for months not billed yet. Returns the message. */
     public String renew(long leaseId, User user, Form form) {
-        Tenancy tenancy = runnerTenancyByLease(leaseId, user);
-        Lease lease = tenancy.lease();
-        if (lease.stateOn(Fmt.today()).equals("terminated")) {
-            throw ApiException.fail("A terminated lease can’t be renewed. The tenant needs to apply again.");
-        }
-        String endDate = form.date("end_date");
-        // A new rent applies to months not billed yet.
-        Long rent = form.money("monthly_rent", false, null);
-        if (endDate != null && form.ok("end_date") && endDate.compareTo(lease.endDate()) <= 0) {
-            form.error("end_date", "The new end date must be after the current one (" + lease.endDate() + ").");
-        }
-        if (rent != null && form.ok("monthly_rent") && rent <= 0) form.error("monthly_rent", "Monthly rent must be greater than zero.");
-        form.check();
-        leases.renew(lease.id(), endDate, rent != null ? rent : lease.monthlyRent(), Fmt.nowIso());
-        notifications.notify(tenancy.tenantId(), "lease", "Your lease for " + tenancy.property().name() + " "
-            + tenancy.unit().name() + " was renewed until " + endDate + ".", "/payments");
-        return "Lease for " + tenancy.unit().name() + " renewed until " + endDate + ".";
+        long unitId = runnerTenancyByLease(leaseId, user).unitId();
+        return db.tx(() -> {
+            units.lock(unitId);
+            Tenancy tenancy = runnerTenancyByLease(leaseId, user);
+            Lease lease = tenancy.lease();
+            String today = Fmt.today();
+            String state = lease.stateOn(today);
+            if (state.equals("terminated")) {
+                throw ApiException.fail("A terminated lease can’t be renewed. The tenant needs to apply again.");
+            }
+            Long latest = applications.latestApprovedByUnit(List.of(unitId)).get(unitId);
+            if (!Long.valueOf(tenancy.id()).equals(latest)) {
+                throw ApiException.fail("This lease can’t be renewed because a newer tenancy exists for the unit.");
+            }
+            String endDate = form.date("end_date");
+            // A new rent applies to months not billed yet.
+            Long rent = form.money("monthly_rent", false, null);
+            if (endDate != null && form.ok("end_date") && endDate.compareTo(lease.endDate()) <= 0) {
+                form.error("end_date", "The new end date must be after the current one (" + lease.endDate() + ").");
+            }
+            if (rent != null && form.ok("monthly_rent") && rent <= 0) form.error("monthly_rent", "Monthly rent must be greater than zero.");
+            form.check();
+            String updatedState = endDate.compareTo(today) >= 0 ? "active" : "expired";
+            leases.renew(lease.id(), endDate, rent != null ? rent : lease.monthlyRent(), updatedState, Fmt.nowIso());
+            if (state.equals("expired") && updatedState.equals("active")) {
+                units.markOccupiedIfVacant(unitId);
+            } else if (state.equals("expired") && lease.status().equals("active")) {
+                units.markVacant(unitId);
+            }
+            notifications.notify(tenancy.tenantId(), "lease", "Your lease for " + tenancy.property().name() + " "
+                + tenancy.unit().name() + " was renewed until " + endDate + ".", "/payments");
+            return "Lease for " + tenancy.unit().name() + " renewed until " + endDate + ".";
+        });
     }
 
     /** Ends an active lease today; billing stops after this month and the unit is vacant again. Returns the message. */
     public String terminate(long leaseId, User user) {
-        Tenancy tenancy = runnerTenancyByLease(leaseId, user);
-        Lease lease = tenancy.lease();
-        String day = Fmt.today();
-        if (!lease.stateOn(day).equals("active")) throw ApiException.fail(ONLY_ACTIVE);
-        // Billing stops after this month. A lease ended before it started bills nothing.
-        String end = lease.startDate().compareTo(day) > 0 ? Fmt.addDays(lease.startDate(), -1) : day;
-        String now = Fmt.nowIso();
-        db.tx(() -> {
-            if (!leases.terminate(lease.id(), end.compareTo(lease.endDate()) < 0 ? end : lease.endDate(), now)) {
+        long unitId = runnerTenancyByLease(leaseId, user).unitId();
+        return db.tx(() -> {
+            units.lock(unitId);
+            Tenancy tenancy = runnerTenancyByLease(leaseId, user);
+            Lease lease = tenancy.lease();
+            String day = Fmt.today();
+            if (!lease.stateOn(day).equals("active")) throw ApiException.fail(ONLY_ACTIVE);
+            // Billing stops after this month. A lease ended before it started bills nothing.
+            String end = lease.startDate().compareTo(day) > 0 ? Fmt.addDays(lease.startDate(), -1) : day;
+            if (!leases.terminate(lease.id(), end.compareTo(lease.endDate()) < 0 ? end : lease.endDate(), Fmt.nowIso())) {
                 throw ApiException.fail(ONLY_ACTIVE);
             }
-            // The unit is free again if this was its current tenant.
-            Map<Long, Long> latest = applications.latestApprovedByUnit(List.of(tenancy.unitId()));
-            if (Long.valueOf(tenancy.id()).equals(latest.get(tenancy.unitId()))) units.markVacant(tenancy.unitId());
+            Long latest = applications.latestApprovedByUnit(List.of(unitId)).get(unitId);
+            if (Long.valueOf(tenancy.id()).equals(latest)) units.markVacant(unitId);
+            notifications.notify(tenancy.tenantId(), "lease", "Your lease for " + tenancy.property().name() + " "
+                + tenancy.unit().name() + " was terminated.", "/payments");
+            return "Lease for " + Users.displayName(tenancy.tenant()) + " (" + tenancy.unit().name()
+                + ") terminated. The unit is now vacant.";
         });
-        notifications.notify(tenancy.tenantId(), "lease", "Your lease for " + tenancy.property().name() + " "
-            + tenancy.unit().name() + " was terminated.", "/payments");
-        return "Lease for " + Users.displayName(tenancy.tenant()) + " (" + tenancy.unit().name()
-            + ") terminated. The unit is now vacant.";
     }
 
     // --------------------------------------------------------------- JSON

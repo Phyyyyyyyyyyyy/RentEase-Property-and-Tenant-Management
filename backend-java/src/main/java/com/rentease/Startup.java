@@ -58,6 +58,8 @@ public class Startup implements SmartInitializingSingleton {
             seed.seedProperties(password, log::info);
         }
 
+        leases.expireOverdue();
+
         // ADMIN_USERNAME / ADMIN_EMAIL / ADMIN_PASSWORD: make sure that admin account exists.
         String adminStatus = bootstrap.ensureAdmin(config.get("ADMIN_USERNAME"), config.get("ADMIN_EMAIL"),
             config.get("ADMIN_PASSWORD"));

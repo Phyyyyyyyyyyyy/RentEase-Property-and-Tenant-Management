@@ -16,6 +16,7 @@ import com.rentease.leasing.repository.TenancyRepository.Filter;
 import com.rentease.payments.entity.Ledger;
 import com.rentease.leasing.entity.Tenancy;
 import com.rentease.leasing.service.LeaseService;
+import com.rentease.properties.entity.Unit;
 import com.rentease.support.ApiTest;
 import com.rentease.support.Response;
 import com.rentease.util.Fmt;
@@ -139,6 +140,8 @@ class LeasesTest extends ApiTest {
         String start = BillingService.monthStart(Fmt.addMonths(Fmt.today(), -3));
         String end = BillingService.monthEnd(Fmt.addMonths(Fmt.today(), -2)); // ended last month or the month before
         db.run("UPDATE leases SET start_date = ?, end_date = ?", start, end);
+        leases.expireOverdue();
+        assertThat(reload("units", unit).str("status")).isEqualTo("vacant");
         Tenancy t = tenancy();
         Ledger ledger = billing.buildLedger(t, false, Fmt.today());
         assertThat(ledger.lines().get(ledger.lines().size() - 1).charge().str("period")).isEqualTo(BillingService.monthStart(end));
@@ -148,6 +151,45 @@ class LeasesTest extends ApiTest {
         client.post("/owner/leases/" + t.lease().id() + "/renew/", Map.of("end_date", Fmt.addMonths(Fmt.today(), 6)));
         assertThat(client.get("/owner/payments/tenancy/" + application.id() + "/").str("ledger.tenancy.lease.status"))
             .isEqualTo("active");
+        assertThat(reload("units", unit).str("status")).isEqualTo("occupied");
+    }
+
+    @Test
+    @DisplayName("expiry frees the current unit on the day after the lease ends")
+    void expiryFreesCurrentUnit() {
+        approve();
+        db.run("UPDATE leases SET end_date = ? WHERE id = ?", Fmt.today(), lease().id());
+        leases.expireOverdue();
+        assertThat(reload("units", unit).str("status")).isEqualTo("occupied");
+
+        db.run("UPDATE leases SET end_date = ? WHERE id = ?", Fmt.addDays(Fmt.today(), -1), lease().id());
+        leases.expireOverdue();
+        assertThat(lease().str("status")).isEqualTo("expired");
+        assertThat(reload("units", unit).str("status")).isEqualTo("vacant");
+
+        client.login(tenant);
+        assertThat(client.get("/browse/" + prop.id() + "/").at("can_apply").asBoolean()).isTrue();
+        db.run("UPDATE units SET status = 'occupied' WHERE id = ?", unit.id());
+        leases.expireOverdue();
+        assertThat(reload("units", unit).str("status")).isEqualTo("occupied");
+    }
+
+    @Test
+    @DisplayName("expiry and renewal of an older lease cannot release a newer tenant's unit")
+    void expiryKeepsNewerTenancy() {
+        approve();
+        Row oldLease = lease();
+        db.run("UPDATE applications SET approved_at = ? WHERE id = ?", Fmt.isoUtc(java.time.Instant.now().minusSeconds(60)),
+            application.id());
+        db.run("UPDATE leases SET end_date = ? WHERE id = ?", Fmt.addDays(Fmt.today(), -1), oldLease.id());
+        Row next = makeApplication(makeUser("tenant2", "tenant"), unit, "status", "approved", "approved_at", Fmt.nowIso());
+        leases.createLease(next.id(), next.str("approved_at"), null, Unit.from(reload("units", unit)));
+
+        leases.expireOverdue();
+        assertThat(lease().str("status")).isEqualTo("expired");
+        assertThat(reload("units", unit).str("status")).isEqualTo("occupied");
+        assertThat(client.post("/owner/leases/" + oldLease.id() + "/renew/", Map.of("end_date", Fmt.addMonths(Fmt.today(), 6)))
+            .str("message")).contains("newer tenancy");
     }
 
     @Test

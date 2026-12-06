@@ -123,6 +123,8 @@ public class Schema {
           terminated_at TEXT
         );
 
+        CREATE INDEX IF NOT EXISTS active_leases_by_end_date ON leases (end_date) WHERE status = 'active';
+
         CREATE TABLE IF NOT EXISTS expenses (
           id BIGSERIAL PRIMARY KEY,
           property_id BIGINT NOT NULL REFERENCES properties (id) ON DELETE CASCADE,
