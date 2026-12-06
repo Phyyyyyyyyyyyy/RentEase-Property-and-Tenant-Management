@@ -6,6 +6,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -495,6 +498,67 @@ class PropertiesTest extends ApiTest {
     }
 
     @Test
+    @DisplayName("active tenants can't apply for another rental, and expiry lifts the restriction")
+    void activeTenantCannotApply() {
+        Row pending = makeApplication(tenant, vacant);
+        client.login(owner);
+        assertThat(decide(pending, "approve").status()).isEqualTo(200);
+        client.login(tenant);
+
+        String listing = "/browse/" + studio.id() + "/";
+        Response blocked = client.get(listing);
+        assertThat(blocked.bool("can_apply")).isFalse();
+        assertThat(blocked.str("application_block_reason")).contains("active rental");
+        Response refused = client.post(listing + "apply/", Map.of("unit", studioUnit.id()));
+        assertThat(refused.status()).isEqualTo(400);
+        assertThat(refused.str("message")).contains("active rental");
+        assertThat(count("SELECT COUNT(*) AS n FROM applications WHERE unit_id = ?", studioUnit.id())).isZero();
+
+        db.run("UPDATE leases SET start_date = ?, end_date = ? WHERE application_id = ?",
+            Fmt.addMonths(Fmt.today(), -2), Fmt.addDays(Fmt.today(), -1), pending.id());
+        assertThat(client.get(listing).bool("can_apply")).isTrue();
+        assertThat(client.post(listing + "apply/", Map.of("unit", studioUnit.id())).status()).isEqualTo(201);
+    }
+
+    @Test
+    @DisplayName("owners can't approve a second pending application while the tenant has an active rental")
+    void activeTenantCannotBeApprovedAgain() {
+        Row first = makeApplication(tenant, vacant);
+        Row second = makeApplication(tenant, studioUnit);
+        client.login(owner);
+        assertThat(decide(first, "approve").status()).isEqualTo(200);
+        assertThat(decide(second, "approve").str("message")).contains("active rental");
+        assertThat(reload("applications", second).str("status")).isEqualTo("pending");
+        assertThat(reload("units", studioUnit).str("status")).isEqualTo("vacant");
+    }
+
+    @Test
+    @DisplayName("concurrent approvals for the same unit produce one approval and one rejection")
+    void concurrentApprovalsForSameUnit() throws Exception {
+        ownerApplications();
+        var firstOwner = newClient();
+        var secondOwner = newClient();
+        firstOwner.login(owner);
+        secondOwner.login(owner);
+        var start = new CountDownLatch(1);
+        try (var requests = Executors.newFixedThreadPool(2)) {
+            var first = requests.submit(() -> {
+                start.await();
+                return firstOwner.post("/owner/applications/" + app1.id() + "/approve/");
+            });
+            var second = requests.submit(() -> {
+                start.await();
+                return secondOwner.post("/owner/applications/" + app2.id() + "/approve/");
+            });
+            start.countDown();
+            assertThat(List.of(first.get(15, TimeUnit.SECONDS).status(), second.get(15, TimeUnit.SECONDS).status()))
+                .containsExactlyInAnyOrder(200, 400);
+        }
+        assertThat(List.of(reload("applications", app1).str("status"), reload("applications", app2).str("status")))
+            .containsExactlyInAnyOrder("approved", "rejected");
+    }
+
+    @Test
     @DisplayName("owner applications: lists only applications for your own units")
     void ownerListsApplications() {
         ownerApplications();
@@ -511,15 +575,29 @@ class PropertiesTest extends ApiTest {
         assertThat(decide(app1, "approve").str("message")).contains("1 other pending application was rejected");
         assertThat(List.of(reload("applications", app1).str("status"), reload("applications", app2).str("status"),
             reload("units", vacant).str("status"))).containsExactly("approved", "rejected", "occupied");
+        assertThat(reload("applications", app2).str("rejection_reason")).isEqualTo("the unit has been rented.");
     }
 
     @Test
-    @DisplayName("owner applications: rejects")
+    @DisplayName("owner rejection requires a reason and shares it with the tenant")
     void reject() {
         ownerApplications();
-        decide(app1, "reject");
+        String path = "/owner/applications/" + app1.id() + "/reject/";
+        assertThat(client.post(path, Map.of("reason", "  ")).list("errors.reason")).isNotEmpty();
+        assertThat(client.post(path, Map.of("reason", "x".repeat(256))).list("errors.reason")).isNotEmpty();
+        assertThat(reload("applications", app1).str("status")).isEqualTo("pending");
+
+        String reason = "The proposed move-in is earlier than we can accommodate.";
+        assertThat(client.post(path, Map.of("reason", " " + reason + " ")).status()).isEqualTo(200);
         assertThat(reload("applications", app1).str("status")).isEqualTo("rejected");
+        assertThat(reload("applications", app1).str("rejection_reason")).isEqualTo(reason);
         assertThat(reload("units", vacant).str("status")).isEqualTo("vacant");
+        assertThat(client.get("/owner/applications/?status=rejected").str("applications.0.rejection_reason")).isEqualTo(reason);
+
+        client.login(tenant);
+        assertThat(client.get("/applications/" + app1.id() + "/").str("application.rejection_reason")).isEqualTo(reason);
+        assertThat(pluck(client.get("/notifications/"), "notifications", "message"))
+            .anySatisfy(message -> assertThat(message).contains(reason));
     }
 
     @Test

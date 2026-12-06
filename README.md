@@ -20,7 +20,7 @@ A **React single-page app** in `frontend/` talks to a **Spring Boot (Java) JSON 
 backend-java/                 Spring Boot API (package com.rentease under src/main/java)
   api/                        every /api endpoint, one controller per area (see "Who owns what" below)
   domain/Billing.java         rent charges and balances
-  domain/Leases.java          creating leases on approval
+  leasing/                   applications, lease lifecycle and tenancies
   domain/Notifications.java   in-app notifications and rent reminders
   domain/Referrals.java       referral codes (needed to sign up)
   domain/Bootstrap.java       admin account from ADMIN_USERNAME / ADMIN_EMAIL / ADMIN_PASSWORD
@@ -42,7 +42,7 @@ frontend/                     React app
 | Member | Area | Backend | Frontend pages |
 |---|---|---|---|
 | 1: Properties | Property, Unit, Expense, FinancialReport | `api/PropertiesController`, `api/FinancesController` | `owner/PropertyList`, `PropertyManage`, `PropertyForm`, `UnitForm`, `Finances`, `tenant/Browse`, `PropertyDetail` |
-| 2: Applications & Leases | RentalApplication, Lease, user & role management | `api/PropertiesController` (applications), `api/LeasesController`, `domain/Leases`, `api/AdminController` | `owner/OwnerApplications`, `tenant/MyApplications`, `EditApplication`, `components/lease.jsx`, `admin/` |
+| 2: Applications & Leases | RentalApplication, Lease, user & role management | `leasing/controller/ApplicationsController`, `leasing/controller/LeasesController`, `leasing/service/LeaseService`, `admin/controller/AdminController` | `owner/OwnerApplications`, `tenant/MyApplications`, `EditApplication`, `components/lease.jsx`, `admin/` |
 | 3: Payments & Notifications | Payment, Notification | `api/PaymentsController`, `api/ReceiptsController`, `api/StatementsController`, `domain/Billing`, `api/NotificationsController`, `domain/Notifications` | `tenant/TenantPayments`, `GCashPay`, `Receipt`, `Notifications`, `owner/OwnerPayments`, `OwnerTenancy` |
 
 ## Running it locally

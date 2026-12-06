@@ -4,11 +4,13 @@ import java.util.Map;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 import com.rentease.config.AppConfig;
 
 /** Start the RentEase server: `mvnw spring-boot:run`, or `java -jar target/rentease-api.jar`. */
 @SpringBootApplication
+@EnableScheduling
 public class RentEaseApplication {
 
     public static void main(String[] args) {

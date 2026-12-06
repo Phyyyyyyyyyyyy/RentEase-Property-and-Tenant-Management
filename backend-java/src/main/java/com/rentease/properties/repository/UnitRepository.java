@@ -30,9 +30,9 @@ public class UnitRepository {
             WHERE u.id = ? AND p.owner_id = ?""", id, ownerId)));
     }
 
-    /** The unit if it belongs to `propertyId` and is vacant (the only units a tenant can apply for). */
-    public Optional<Unit> findVacantInProperty(long id, long propertyId) {
-        return Optional.ofNullable(Unit.from(db.get("SELECT * FROM units WHERE id = ? AND property_id = ? AND status = 'vacant'",
+    /** Lock the chosen unit while creating an application, provided it is still vacant. */
+    public Optional<Unit> lockVacantInProperty(long id, long propertyId) {
+        return Optional.ofNullable(Unit.from(db.get("SELECT * FROM units WHERE id = ? AND property_id = ? AND status = 'vacant' FOR NO KEY UPDATE",
             id, propertyId)));
     }
 
@@ -87,8 +87,13 @@ public class UnitRepository {
         return db.run("UPDATE units SET status = 'occupied' WHERE id = ? AND status = 'vacant'", id) != 0;
     }
 
+    /** Lock the unit first when changing a lease and its occupancy in the same transaction. */
+    public void lock(long id) {
+        db.get("SELECT id FROM units WHERE id = ? FOR NO KEY UPDATE", id);
+    }
+
     public void markVacant(long id) {
-        db.run("UPDATE units SET status = 'vacant' WHERE id = ?", id);
+        db.run("UPDATE units SET status = 'vacant' WHERE id = ? AND status = 'occupied'", id);
     }
 
     /** True if the unit has a tenancy (approved application) or any payment on record. */

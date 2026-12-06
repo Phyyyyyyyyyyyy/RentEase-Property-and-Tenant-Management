@@ -46,6 +46,7 @@ export default function MyApplications() {
                     <span>Applied: <strong className="text-slate-700">{formatDate(app.created_at, 'M j, Y')}</strong></span>
                     {app.preferred_move_in && <span>Move-in: <strong className="text-slate-700">{formatDate(app.preferred_move_in, 'M j, Y')}</strong></span>}
                   </div>
+                  {app.rejection_reason && <p className="m-0 mt-2 whitespace-pre-line break-words text-xs text-slate-700"><strong>Rejection reason</strong> {app.rejection_reason}</p>}
                   {app.message && <p className="m-0 mt-2 line-clamp-2 text-xs italic text-slate-500">“{app.message}”</p>}
                 </div>
                 <div className="flex gap-2 sm:flex-col sm:items-end">

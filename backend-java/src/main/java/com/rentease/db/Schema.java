@@ -123,6 +123,8 @@ public class Schema {
           terminated_at TEXT
         );
 
+        CREATE INDEX IF NOT EXISTS active_leases_by_end_date ON leases (end_date) WHERE status = 'active';
+
         CREATE TABLE IF NOT EXISTS expenses (
           id BIGSERIAL PRIMARY KEY,
           property_id BIGINT NOT NULL REFERENCES properties (id) ON DELETE CASCADE,
@@ -255,6 +257,7 @@ public class Schema {
 
     static final List<AddedColumn> ADDED_COLUMNS = List.of(
         new AddedColumn("users", "referral_code_id", "BIGINT"),
+        new AddedColumn("applications", "rejection_reason", "TEXT"),
         new AddedColumn("properties", "manager_id", "BIGINT REFERENCES users (id) ON DELETE SET NULL"),
         // Rent or rent-to-own, per unit. For rent-to-own, monthly_rent is the monthly payment, and these hold
         // the contract: price, term in years, yearly interest rate in basis points, and the reservation fee.
