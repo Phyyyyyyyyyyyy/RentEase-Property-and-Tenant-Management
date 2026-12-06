@@ -10,7 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.rentease.api.FinancesController;
+import com.rentease.properties.service.FinancialReportService;
 import com.rentease.db.Row;
 import com.rentease.support.ApiTest;
 import com.rentease.support.Response;
@@ -143,8 +143,8 @@ class FinancesTest extends ApiTest {
     @Test
     @DisplayName("monthly chart: lists the last months oldest first, across a year boundary")
     void lastMonths() {
-        assertThat(FinancesController.lastMonths("2026-02-15", 4)).containsExactly("2025-11", "2025-12", "2026-01", "2026-02");
-        assertThat(FinancesController.lastMonths("2026-03-31", 2)).containsExactly("2026-02", "2026-03");
+        assertThat(FinancialReportService.lastMonths("2026-02-15", 4)).containsExactly("2025-11", "2025-12", "2026-01", "2026-02");
+        assertThat(FinancialReportService.lastMonths("2026-03-31", 2)).containsExactly("2026-02", "2026-03");
     }
 
     static List<String> month(JsonNode m) {
@@ -155,7 +155,7 @@ class FinancesTest extends ApiTest {
     @DisplayName("monthly chart: totals confirmed rent and expenses per month, with empty months as zero")
     void monthlyTotals() {
         String thisMonth = Fmt.today().substring(0, 7);
-        String lastMonth = FinancesController.lastMonths(Fmt.today(), 2).get(0);
+        String lastMonth = FinancialReportService.lastMonths(Fmt.today(), 2).get(0);
         payment(8000, "confirmed");
         payment(8000, "confirmed", lastMonth + "-05");
         payment(8000, "pending"); // not received yet
@@ -168,7 +168,7 @@ class FinancesTest extends ApiTest {
         assertThat(months.get(5).size()).isEqualTo(4);
         assertThat(month(months.get(5))).containsExactly(thisMonth, "8000.00", "1500.00", "6500.00");
         assertThat(month(months.get(4))).containsExactly(lastMonth, "8000.00", "200.00", "7800.00");
-        assertThat(month(months.get(0))).containsExactly(FinancesController.lastMonths(Fmt.today(), 6).get(0), "0.00", "0.00", "0.00");
+        assertThat(month(months.get(0))).containsExactly(FinancialReportService.lastMonths(Fmt.today(), 6).get(0), "0.00", "0.00", "0.00");
         assertThat(client.get("/owner/reports/monthly/", Map.of("months", "999")).size("months")).isEqualTo(12);
     }
 

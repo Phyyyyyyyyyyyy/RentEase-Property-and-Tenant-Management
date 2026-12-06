@@ -11,8 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.rentease.db.Row;
-import com.rentease.domain.Billing;
-import com.rentease.domain.Notifications;
+import com.rentease.payments.service.BillingService;
+import com.rentease.payments.service.NotificationService;
 import com.rentease.support.ApiTest;
 import com.rentease.support.Response;
 import com.rentease.util.Fmt;
@@ -20,7 +20,7 @@ import com.rentease.util.Fmt;
 /** Port of backend/test/notifications.test.js. */
 class NotificationsTest extends ApiTest {
     @Autowired
-    Notifications notifications;
+    NotificationService notifications;
 
     Row owner;
     Row manager;
@@ -98,7 +98,7 @@ class NotificationsTest extends ApiTest {
     @Test
     @DisplayName("reminds a tenant about overdue rent once a month")
     void overdueReminder() {
-        String twoMonthsAgo = Billing.monthStart(Fmt.addDays(Billing.monthStart(Fmt.today()), -40));
+        String twoMonthsAgo = BillingService.monthStart(Fmt.addDays(BillingService.monthStart(Fmt.today()), -40));
         makeApplication(tenant, unit, "status", "approved", "approved_at", twoMonthsAgo + "T02:00:00.000Z");
         db.run("UPDATE units SET status = 'occupied' WHERE id = ?", unit.id());
         notifications.remindTenant(tenant.id());
@@ -114,7 +114,7 @@ class NotificationsTest extends ApiTest {
     void dueSoonReminder() {
         makeApplication(tenant, unit, "status", "approved", "approved_at", Fmt.nowIso());
         db.run("UPDATE units SET status = 'occupied' WHERE id = ?", unit.id());
-        String dueSoon = Fmt.addDays(Billing.monthStart(Fmt.addDays(Billing.monthStart(Fmt.today()), 40)), -3); // 3 days before this month ends
+        String dueSoon = Fmt.addDays(BillingService.monthStart(Fmt.addDays(BillingService.monthStart(Fmt.today()), 40)), -3); // 3 days before this month ends
         notifications.remindTenant(tenant.id(), dueSoon);
         assertThat(inbox(tenant)).anyMatch(n -> n.str("message").contains("is due on"));
     }

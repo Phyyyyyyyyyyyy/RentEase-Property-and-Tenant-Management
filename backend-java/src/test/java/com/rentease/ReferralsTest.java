@@ -12,7 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.rentease.db.Row;
-import com.rentease.domain.Referrals;
+import com.rentease.admin.service.ReferralCodeService;
 import com.rentease.support.ApiTest;
 import com.rentease.support.Client;
 import com.rentease.support.Response;
@@ -122,7 +122,7 @@ class ReferralsTest extends ApiTest {
     @DisplayName("random codes are unpredictable and easy to read")
     void codesReadable() {
         Set<String> codes = new HashSet<>();
-        for (int i = 0; i < 200; i++) codes.add(Referrals.generateCode());
+        for (int i = 0; i < 200; i++) codes.add(ReferralCodeService.generateCode());
         assertThat(codes).hasSize(200);
         for (String code : codes) assertThat(code).doesNotContainPattern("[01ILO]");
     }

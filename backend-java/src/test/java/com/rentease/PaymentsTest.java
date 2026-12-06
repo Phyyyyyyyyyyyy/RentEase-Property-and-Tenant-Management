@@ -12,11 +12,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.rentease.db.Row;
-import com.rentease.domain.Billing;
-import com.rentease.domain.Billing.Filter;
-import com.rentease.domain.Billing.Ledger;
-import com.rentease.domain.Billing.Line;
-import com.rentease.domain.Billing.Tenancy;
+import com.rentease.payments.service.BillingService;
+import com.rentease.leasing.repository.TenancyRepository.Filter;
+import com.rentease.payments.entity.Ledger;
+import com.rentease.payments.entity.Ledger.Line;
+import com.rentease.leasing.entity.Tenancy;
 import com.rentease.support.ApiTest;
 import com.rentease.support.Client.FilePart;
 import com.rentease.support.Response;
@@ -27,7 +27,7 @@ class PaymentsTest extends ApiTest {
     static final String REF = "1234567890123";
 
     @Autowired
-    Billing billing;
+    BillingService billing;
 
     Row owner;
     Row otherOwner;
@@ -48,7 +48,7 @@ class PaymentsTest extends ApiTest {
         unit = makeUnit(prop, "101", 8000, "occupied");
         // Approved two months ago (10 AM Manila time), so three monthly bills exist (two past, one current).
         day = Fmt.today();
-        start = Billing.monthStart(Fmt.addDays(Billing.monthStart(day), -40));
+        start = BillingService.monthStart(Fmt.addDays(BillingService.monthStart(day), -40));
         tenancyRow = makeApplication(tenant, unit, "status", "approved", "approved_at", start + "T02:00:00.000Z");
         client.login(tenant);
     }
@@ -86,7 +86,7 @@ class PaymentsTest extends ApiTest {
         assertThat(charges.get(0).str("period")).isEqualTo(start);
         for (Row c : charges) {
             assertThat(c.str("period").substring(8)).isEqualTo("01");
-            assertThat(c.str("due_date")).isEqualTo(Billing.monthEnd(c.str("period")));
+            assertThat(c.str("due_date")).isEqualTo(BillingService.monthEnd(c.str("period")));
             assertThat(c.num("amount")).isEqualTo(800000);
         }
     }
@@ -94,9 +94,9 @@ class PaymentsTest extends ApiTest {
     @Test
     @DisplayName("billing: handles February and December month ends")
     void monthEnds() {
-        assertThat(Billing.monthEnd("2028-02-10")).isEqualTo("2028-02-29");
-        assertThat(Billing.monthEnd("2027-02-01")).isEqualTo("2027-02-28");
-        assertThat(Billing.monthEnd("2026-12-05")).isEqualTo("2026-12-31");
+        assertThat(BillingService.monthEnd("2028-02-10")).isEqualTo("2028-02-29");
+        assertThat(BillingService.monthEnd("2027-02-01")).isEqualTo("2027-02-28");
+        assertThat(BillingService.monthEnd("2026-12-05")).isEqualTo("2026-12-31");
     }
 
     @Test

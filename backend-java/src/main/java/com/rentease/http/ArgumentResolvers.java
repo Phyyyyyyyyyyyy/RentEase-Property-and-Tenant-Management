@@ -15,7 +15,7 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 
 import com.rentease.auth.Sessions;
 import com.rentease.db.Row;
-import com.rentease.model.User;
+import com.rentease.accounts.entity.User;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

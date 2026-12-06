@@ -9,9 +9,9 @@ import org.springframework.stereotype.Component;
 
 import com.rentease.config.AppConfig;
 import com.rentease.db.Schema;
-import com.rentease.domain.Bootstrap;
-import com.rentease.domain.Leases;
-import com.rentease.domain.Seed;
+import com.rentease.setup.Bootstrap;
+import com.rentease.leasing.service.LeaseService;
+import com.rentease.setup.Seed;
 import com.rentease.media.MediaStorage;
 
 /**
@@ -26,11 +26,11 @@ public class Startup implements SmartInitializingSingleton {
     private final Schema schema;
     private final AppConfig config;
     private final MediaStorage media;
-    private final Leases leases;
+    private final LeaseService leases;
     private final Seed seed;
     private final Bootstrap bootstrap;
 
-    public Startup(Schema schema, AppConfig config, MediaStorage media, Leases leases, Seed seed, Bootstrap bootstrap) {
+    public Startup(Schema schema, AppConfig config, MediaStorage media, LeaseService leases, Seed seed, Bootstrap bootstrap) {
         this.schema = schema;
         this.config = config;
         this.media = media;

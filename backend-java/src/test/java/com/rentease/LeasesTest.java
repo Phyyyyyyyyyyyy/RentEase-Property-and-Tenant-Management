@@ -11,11 +11,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.rentease.db.Row;
-import com.rentease.domain.Billing;
-import com.rentease.domain.Billing.Filter;
-import com.rentease.domain.Billing.Ledger;
-import com.rentease.domain.Billing.Tenancy;
-import com.rentease.domain.Leases;
+import com.rentease.payments.service.BillingService;
+import com.rentease.leasing.repository.TenancyRepository.Filter;
+import com.rentease.payments.entity.Ledger;
+import com.rentease.leasing.entity.Tenancy;
+import com.rentease.leasing.service.LeaseService;
 import com.rentease.support.ApiTest;
 import com.rentease.support.Response;
 import com.rentease.util.Fmt;
@@ -23,9 +23,9 @@ import com.rentease.util.Fmt;
 /** Port of backend/test/leases.test.js. */
 class LeasesTest extends ApiTest {
     @Autowired
-    Billing billing;
+    BillingService billing;
     @Autowired
-    Leases leases;
+    LeaseService leases;
 
     Row owner;
     Row manager;
@@ -136,12 +136,12 @@ class LeasesTest extends ApiTest {
     @DisplayName("an expired lease stops billing at its end date until renewed")
     void expiredStopsBilling() {
         approve();
-        String start = Billing.monthStart(Fmt.addMonths(Fmt.today(), -3));
-        String end = Billing.monthEnd(Fmt.addMonths(Fmt.today(), -2)); // ended last month or the month before
+        String start = BillingService.monthStart(Fmt.addMonths(Fmt.today(), -3));
+        String end = BillingService.monthEnd(Fmt.addMonths(Fmt.today(), -2)); // ended last month or the month before
         db.run("UPDATE leases SET start_date = ?, end_date = ?", start, end);
         Tenancy t = tenancy();
         Ledger ledger = billing.buildLedger(t, false, Fmt.today());
-        assertThat(ledger.lines().get(ledger.lines().size() - 1).charge().str("period")).isEqualTo(Billing.monthStart(end));
+        assertThat(ledger.lines().get(ledger.lines().size() - 1).charge().str("period")).isEqualTo(BillingService.monthStart(end));
         client.login(tenant);
         assertThat(client.get("/leases/").str("leases.0.status")).isEqualTo("expired");
         client.login(owner);
