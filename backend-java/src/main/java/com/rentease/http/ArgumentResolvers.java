@@ -15,12 +15,13 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 
 import com.rentease.auth.Sessions;
 import com.rentease.db.Row;
+import com.rentease.model.User;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.Part;
 
-/** Fills controller parameters: `@CurrentUser Row user` and `RequestData body`. */
+/** Fills controller parameters: `@CurrentUser Row user` (or `@CurrentUser User user`) and `RequestData body`. */
 public final class ArgumentResolvers {
     static final long MAX_FILE_BYTES = 10L * 1024 * 1024;
     static final int MAX_FILES = 5;
@@ -31,13 +32,15 @@ public final class ArgumentResolvers {
     public static final class CurrentUserResolver implements HandlerMethodArgumentResolver {
         @Override
         public boolean supportsParameter(MethodParameter parameter) {
-            return parameter.hasParameterAnnotation(CurrentUser.class) && parameter.getParameterType() == Row.class;
+            Class<?> type = parameter.getParameterType();
+            return parameter.hasParameterAnnotation(CurrentUser.class) && (type == Row.class || type == User.class);
         }
 
         @Override
         public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mav, NativeWebRequest web,
                 WebDataBinderFactory binders) {
-            return Sessions.currentUser(web.getNativeRequest(HttpServletRequest.class));
+            Row row = Sessions.currentUser(web.getNativeRequest(HttpServletRequest.class));
+            return parameter.getParameterType() == User.class ? User.from(row) : row;
         }
     }
 

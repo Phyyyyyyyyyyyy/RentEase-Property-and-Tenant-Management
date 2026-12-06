@@ -17,6 +17,7 @@ import com.rentease.auth.Passwords;
 import com.rentease.db.Db;
 import com.rentease.db.Row;
 import com.rentease.domain.Users;
+import com.rentease.service.AccountsService;
 import com.rentease.http.ApiException;
 import com.rentease.http.CurrentUser;
 import com.rentease.http.Endpoint;
@@ -39,10 +40,12 @@ import jakarta.servlet.http.HttpServletRequest;
 public class AdminController {
     private final Db db;
     private final Users users;
+    private final AccountsService accounts;
 
-    public AdminController(Db db, Users users) {
+    public AdminController(Db db, Users users, AccountsService accounts) {
         this.db = db;
         this.users = users;
+        this.accounts = accounts;
     }
 
     private Row target(String rawId) {
@@ -92,7 +95,7 @@ public class AdminController {
     @PostMapping("/api/admin/users/")
     public ResponseEntity<Map<String, Object>> create(RequestData body) {
         Form form = body.form();
-        Map<String, String> values = AccountsController.validateNewAccount(users, form, Users.ROLES);
+        Map<String, String> values = accounts.validateNewAccount(form, Users.ROLES);
         form.check();
         long id;
         try {
@@ -141,7 +144,7 @@ public class AdminController {
         Map<String, String> person = new HashMap<>();
         for (String key : List.of("username", "first_name", "last_name", "email")) person.put(key, user.str(key));
         for (String key : List.of("first_name", "last_name", "email")) person.put(key, (String) values.get(key));
-        String password = AccountsController.validateNewPassword(form, person, false);
+        String password = AccountsService.validateNewPassword(form, person, false);
         form.check();
 
         StringBuilder sql = new StringBuilder("UPDATE users SET ");

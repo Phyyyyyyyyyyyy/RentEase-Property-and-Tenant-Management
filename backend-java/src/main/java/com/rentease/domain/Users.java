@@ -14,6 +14,7 @@ import com.rentease.auth.Passwords;
 import com.rentease.db.Db;
 import com.rentease.db.Row;
 import com.rentease.media.ImageType;
+import com.rentease.model.User;
 import com.rentease.util.Fmt;
 
 /** Users: roles, creating accounts, and the JSON shapes the React app reads. */
@@ -63,7 +64,12 @@ public class Users {
     }
 
     public static String initials(Row u) {
-        return Arrays.stream(SPACES.split(displayName(u))).filter(s -> !s.isEmpty()).limit(2)
+        return initialsOf(displayName(u));
+    }
+
+    /** The first letters of up to two words of `name`, upper case. */
+    public static String initialsOf(String name) {
+        return Arrays.stream(SPACES.split(name)).filter(s -> !s.isEmpty()).limit(2)
             .map(part -> String.valueOf(part.charAt(0))).collect(Collectors.joining()).toUpperCase(Locale.ROOT);
     }
 
@@ -95,15 +101,27 @@ public class Users {
 
     /** The signed-in user's own account. */
     public static Map<String, Object> userJson(Row u) {
-        Map<String, Object> data = userBrief(u, true);
-        data.put("first_name", u.get("first_name"));
-        data.put("last_name", u.get("last_name"));
-        data.put("role", u.get("role"));
-        data.put("role_display", ROLE_LABEL.get(u.str("role")));
-        data.put("is_active", u.bool("is_active"));
-        data.put("is_superuser", "admin".equals(u.str("role")));
-        data.put("date_joined", Fmt.iso(u.str("date_joined")));
-        data.put("last_login", Fmt.iso(u.str("last_login")));
+        return userJson(User.from(u));
+    }
+
+    /** The signed-in user's own account, as the React app reads it. */
+    public static Map<String, Object> userJson(User u) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", u.id());
+        data.put("username", u.username());
+        data.put("full_name", u.displayName());
+        data.put("initials", u.initials());
+        data.put("photo", ImageType.fileUrl(u.data().profilePhoto()));
+        data.put("email", u.email());
+        data.put("phone", u.data().phone());
+        data.put("first_name", u.data().firstName());
+        data.put("last_name", u.data().lastName());
+        data.put("role", u.role());
+        data.put("role_display", u.roleLabel());
+        data.put("is_active", u.active());
+        data.put("is_superuser", u.isAdmin());
+        data.put("date_joined", Fmt.iso(u.dateJoined()));
+        data.put("last_login", Fmt.iso(u.lastLogin()));
         return data;
     }
 

@@ -105,13 +105,18 @@ public class Sessions {
 
     /** Start a session for `user` (replacing any current one) and set the cookies. */
     public String signIn(HttpServletRequest req, HttpServletResponse res, Row user) {
+        return signIn(req, res, user.id());
+    }
+
+    /** Start a session for the account with this id (replacing any current one) and set the cookies. */
+    public String signIn(HttpServletRequest req, HttpServletResponse res, long userId) {
         signOut(req, res);
         String token = randomToken(32);
         Instant now = Instant.now();
         db.run("DELETE FROM sessions WHERE expires_at <= ?", Fmt.isoUtc(now));
         db.run("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)",
-            hashToken(token), user.id(), Fmt.isoUtc(now.plus(SESSION_AGE)));
-        db.run("UPDATE users SET last_login = ? WHERE id = ?", Fmt.isoUtc(now), user.id());
+            hashToken(token), userId, Fmt.isoUtc(now.plus(SESSION_AGE)));
+        db.run("UPDATE users SET last_login = ? WHERE id = ?", Fmt.isoUtc(now), userId);
         setCookie(res, SESSION_COOKIE, token, SESSION_AGE, true);
         // A new CSRF token after signing in, like Django does.
         setCsrfCookie(res);

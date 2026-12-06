@@ -125,6 +125,11 @@ public final class Payments {
     public static final String PAYMENT_ORDER = "ORDER BY pay.paid_on DESC, pay.created_at DESC, pay.id DESC";
 
     public static Map<String, Object> paymentJson(Row p, Row user) {
+        return paymentJson(p, user.id());
+    }
+
+    /** `viewerId` is the signed-in user, for "recorded_by_me". */
+    public static Map<String, Object> paymentJson(Row p, long viewerId) {
         String kind = kind(p);
         Long recordedBy = p.lng("recorded_by_id");
         Map<String, Object> unit = new LinkedHashMap<>();
@@ -152,7 +157,7 @@ public final class Payments {
         data.put("voided", "rejected".equals(p.str("status")) && p.text("owner_note").startsWith(VOIDED_PREFIX));
         data.put("created_at", Fmt.iso(p.str("created_at")));
         data.put("recorded_by_owner", recordedBy != null && recordedBy != p.num("tenant_id"));
-        data.put("recorded_by_me", recordedBy != null && recordedBy == user.id());
+        data.put("recorded_by_me", recordedBy != null && recordedBy == viewerId);
         data.put("tenancy", tenancy);
         return data;
     }
