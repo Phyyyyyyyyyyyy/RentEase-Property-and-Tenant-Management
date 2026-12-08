@@ -28,7 +28,7 @@ import com.rentease.properties.service.UnitService;
  * HTTP only; the rules are in PropertyService. Owners change their properties; managers can only
  * view the ones assigned to them.
  */
-@RestController
+@RestController ////for web services and API.
 public class PropertiesController {
     private final PropertyService properties;
     private final UnitService units;

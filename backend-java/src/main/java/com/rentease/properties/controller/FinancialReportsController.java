@@ -37,7 +37,7 @@ public class FinancialReportsController {
         this.reports = reports;
     }
 
-    /** The report's date range from ?start=&end= (default: this month so far). */
+    /** The report's date range from ?start=&end= (default: curr/this month so far). */
     private static Period period(HttpServletRequest req) {
         return FinancialReportService.period(Query.text(req, "start"), Query.text(req, "end"));
     }
