@@ -31,19 +31,22 @@ backend-java/                 Spring Boot API (package com.rentease under src/ma
   media/                      uploaded images (local folder or private Supabase Storage bucket)
   web/SpaController.java      serves the built React app with its Content-Security-Policy
   src/test/                   API tests (JUnit, against a real local PostgreSQL)
-frontend/                     React app
-  src/pages/        one component per page (auth, dashboards, tenant/, owner/, admin/, Notifications, Receipt, Statement)
-  src/components/   layout, sidebar, form fields, badges, tables
-  src/lib/api.js    fetch wrapper (sends the CSRF token)
+frontend/                     React app, split into the same feature folders as the backend
+  src/accounts/     sign-in, register, profile, dashboards
+  src/admin/        user management, referral codes
+  src/properties/   property + unit forms, finances, browse, property detail, photos
+  src/leasing/      rental applications, lease components
+  src/payments/     tenant/owner payments, tenancy records, wallet, receipts, statements, notifications
+  src/shared/       layout, sidebar, form fields, badges, hooks, lib/api.js (fetch wrapper, sends the CSRF token)
 ```
 
 ### Who owns what (team split)
 
 | Member | Area | Backend | Frontend pages |
 |---|---|---|---|
-| 1: Properties | Property, Unit, Expense, FinancialReport | `api/PropertiesController`, `api/FinancesController` | `owner/PropertyList`, `PropertyManage`, `PropertyForm`, `UnitForm`, `Finances`, `tenant/Browse`, `PropertyDetail` |
-| 2: Applications & Leases | RentalApplication, Lease, user & role management | `leasing/controller/ApplicationsController`, `leasing/controller/LeasesController`, `leasing/service/LeaseService`, `admin/controller/AdminController` | `owner/OwnerApplications`, `tenant/MyApplications`, `EditApplication`, `components/lease.jsx`, `admin/` |
-| 3: Payments & Notifications | Payment, Notification | `api/PaymentsController`, `api/ReceiptsController`, `api/StatementsController`, `domain/Billing`, `api/NotificationsController`, `domain/Notifications` | `tenant/TenantPayments`, `GCashPay`, `Receipt`, `Notifications`, `owner/OwnerPayments`, `OwnerTenancy` |
+| 1: Properties | Property, Unit, Expense, FinancialReport | `api/PropertiesController`, `api/FinancesController` | `properties/` |
+| 2: Applications & Leases | RentalApplication, Lease, user & role management | `leasing/controller/ApplicationsController`, `leasing/controller/LeasesController`, `leasing/service/LeaseService`, `admin/controller/AdminController` | `leasing/`, `admin/` |
+| 3: Payments & Notifications | Payment, Notification | `api/PaymentsController`, `api/ReceiptsController`, `api/StatementsController`, `domain/Billing`, `api/NotificationsController`, `domain/Notifications` | `payments/` |
 
 ## Running it locally
 
