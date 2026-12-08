@@ -20,7 +20,7 @@ export default function PropertyFormPage() {
 
 function EditProperty({ id }) {
   const { data, error } = useApi(`/owner/properties/${id}/`);
-  if (error) return <LoadError error={error} />;
+  if (error) return <LoadError error={error} />;                 
   if (!data) return <PageSkeleton />;
   return <PropertyForm property={data.property} />;
 }
