@@ -1,0 +1,79 @@
+import { Link } from 'react-router';
+import { usePageTitle } from '../shared/components/AppLayout';
+import Icon from '../shared/components/Icon';
+import { PhotoBadge, PropertyCover } from './photos';
+import { EmptyState, LoadError, PageHeader, PageSkeleton } from '../shared/components/ui';
+import { useAuth } from '../shared/context/AuthContext';
+import { useApi } from '../shared/hooks/useApi';
+
+export default function PropertyList() {
+  const { user } = useAuth();
+  const isOwner = user.role === 'owner';
+  usePageTitle(isOwner ? 'My Properties' : 'Managed Properties', isOwner ? 'My properties' : 'Managed properties');
+  const { data, error } = useApi('/owner/properties/');
+
+  return (
+    <div className="grid gap-6">
+      <PageHeader title={isOwner ? 'My properties' : 'Managed properties'}
+        text={isOwner ? "Add your rentals and their units. Properties with a vacant unit appear in tenants' search."
+          : 'The properties their owners assigned to you. You review their applications and rent payments.'}>
+        {isOwner && <Link to="/owner/properties/new" className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white no-underline hover:bg-brand-dark">
+          <Icon name="building" size={16} />Add property
+        </Link>}
+      </PageHeader>
+
+      {error && <LoadError error={error} />}
+      {!data && !error && <PageSkeleton />}
+      {data && (data.properties.length ? (
+        <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {data.properties.map((p) => (
+            <article key={p.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-white transition-colors hover:border-slate-300">
+              <PropertyCover src={p.cover} className="h-36">
+                <PhotoBadge className="absolute left-3 top-3">{p.type_display}</PhotoBadge>
+                {p.pending_count > 0 && (
+                  <Link to="/owner/applications" className="absolute right-3 top-3 rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-[#2b1c05] no-underline">
+                    {p.pending_count} to review
+                  </Link>
+                )}
+                {p.unit_count > 0 && (
+                  <PhotoBadge className="absolute bottom-3 right-3">{p.vacant_count > 0 ? `${p.vacant_count} vacant` : 'Fully occupied'}</PhotoBadge>
+                )}
+              </PropertyCover>
+              <div className="flex flex-1 flex-col gap-3 p-5">
+                <div>
+                  <h3 className="m-0 text-base font-bold text-slate-900">{p.name}</h3>
+                  <p className="m-0 mt-1 text-xs text-slate-500">{p.address}, {p.city}</p>
+                  {isOwner && (
+                    <p className="m-0 mt-1 text-xs text-slate-500">
+                      Manager: {p.manager ? <strong className="text-slate-700">{p.manager.full_name}</strong> : <span>none</span>}
+                    </p>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-lg bg-slate-50 py-2"><strong className="block text-base text-slate-900">{p.unit_count}</strong><span className="text-xs text-slate-500">Units</span></div>
+                  <div className="rounded-lg bg-emerald-50 py-2"><strong className="block text-base text-emerald-700">{p.vacant_count}</strong><span className="text-xs text-emerald-700/80">Vacant</span></div>
+                  <div className="rounded-lg bg-accent-50 py-2"><strong className="block text-base text-accent-700">{p.pending_count}</strong><span className="text-xs text-accent-700">Pending</span></div>
+                </div>
+                {p.unit_count === 0 && (
+                  <p className="m-0 rounded-lg bg-accent-50 px-3 py-2 text-xs text-accent-700">No units yet, so tenants can't find this property. Add a unit to list it.</p>
+                )}
+                <div className="mt-auto flex gap-2 border-t border-slate-100 pt-4">
+                  <Link to={`/owner/properties/${p.id}`} className="flex-1 rounded-xl bg-brand px-4 py-2 text-center text-xs font-bold text-white no-underline hover:bg-brand-dark">{isOwner ? 'Manage units' : 'View units'}</Link>
+                  {isOwner && <Link to={`/owner/properties/${p.id}/edit`} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 no-underline hover:bg-slate-50">Edit</Link>}
+                </div>
+              </div>
+            </article>
+          ))}
+        </section>
+      ) : !isOwner ? (
+        <EmptyState icon="building" title="No properties assigned to you yet"
+          text="A property owner assigns you to their property; it then appears here." />
+      ) : (
+        <EmptyState icon="building" title="You haven't listed a property yet"
+          text="Add your first property, then its units, and tenants can start applying.">
+          <Link to="/owner/properties/new" className="mt-4 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white no-underline hover:bg-brand-dark">Add your first property</Link>
+        </EmptyState>
+      ))}
+    </div>
+  );
+}
