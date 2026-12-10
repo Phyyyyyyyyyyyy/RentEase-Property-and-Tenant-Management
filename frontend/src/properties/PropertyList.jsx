@@ -5,10 +5,12 @@ import { PhotoBadge, PropertyCover } from './photos';
 import { EmptyState, LoadError, PageHeader, PageSkeleton } from '../shared/components/ui';
 import { useAuth } from '../shared/context/AuthContext';
 import { useApi } from '../shared/hooks/useApi';
+import { useAssistantEnabled } from '../shared/hooks/useAssistantEnabled';
 
 export default function PropertyList() {
   const { user } = useAuth();
   const isOwner = user.role === 'owner';
+  const aiEnabled = useAssistantEnabled();
   usePageTitle(isOwner ? 'My Properties' : 'Managed Properties', isOwner ? 'My properties' : 'Managed properties');
   const { data, error } = useApi('/owner/properties/');
 
@@ -17,9 +19,14 @@ export default function PropertyList() {
       <PageHeader title={isOwner ? 'My properties' : 'Managed properties'}
         text={isOwner ? "Add your rentals and their units. Properties with a vacant unit appear in tenants' search."
           : 'The properties their owners assigned to you. You review their applications and rent payments.'}>
-        {isOwner && <Link to="/owner/properties/new" className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white no-underline hover:bg-brand-dark">
-          <Icon name="building" size={16} />Add property
+        {isOwner && <div className="flex flex-wrap items-center gap-2">
+        {aiEnabled && <Link to="/owner/properties/import" className="ai-button no-underline">
+          <Icon name="sparkle" size={16} />Create from a file (AI)
         </Link>}
+        <Link to="/owner/properties/new" className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white no-underline hover:bg-brand-dark">
+          <Icon name="building" size={16} />Add property
+        </Link>
+        </div>}
       </PageHeader>
 
       {error && <LoadError error={error} />}

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { usePageTitle } from '../shared/components/AppLayout';
 import Icon from '../shared/components/Icon';
 import { LeaseManager } from '../leasing/lease';
+import ReceiptReader from './ReceiptReader';
 import { balanceTone, MonthsTable, PaymentStatus, ReceiptLink } from './payments';
 import { Avatar, BackLink, BusyButton, Field, FormErrors, LoadError, PageSkeleton } from '../shared/components/ui';
 import { useAction } from '../shared/hooks/useAction';
@@ -163,6 +164,7 @@ function TenancyView({ data, reload, run, busyKey, justDone }) {
           </p>
           <form className="form-stack" onSubmit={onSubmit} noValidate>
             <FormErrors errors={errors} />
+            <ReceiptReader tenancyId={t.id} onFill={(fields) => form.setValues((v) => ({ ...v, ...fields }))} />
             <Field label="Payment for" error={errors.kind}
               help={form.values.kind === 'reservation' ? 'Counts toward the rent-to-own contract price, not the regular bills.' : undefined}>
               <select {...bind('kind')}>
