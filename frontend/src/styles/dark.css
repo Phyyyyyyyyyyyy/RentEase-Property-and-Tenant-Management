@@ -134,3 +134,21 @@
 [data-theme="dark"] .month-tip .tip-net { border-top-color: #1d3940; }
 [data-theme="dark"] .month-tip b.neg { color: #f87171; }
 [data-theme="dark"] .month-chart-skeleton { background: linear-gradient(90deg, #132b32, #1d3940, #132b32); background-size: 200% 100%; }
+
+/* Help assistant */
+[data-theme="dark"] .assistant-panel { background: var(--surface); box-shadow: 0 24px 70px rgba(0,0,0,.5); }
+[data-theme="dark"] .assistant-intro p { color: #c4cddc; }
+[data-theme="dark"] .assistant-suggestions button { background: var(--brand-soft); color: var(--brand-ink); }
+[data-theme="dark"] .assistant-bubble.from-bot { background: var(--brand-soft); color: #dbe1ea; }
+[data-theme="dark"] .assistant-form textarea { background: #0a1a1e; }
+[data-theme="dark"] .assistant-error { background: #3a1a1a; color: #f3b0aa; }
+[data-theme="dark"] .assistant-fab-open { background: var(--brand-tint); }
+[data-theme="dark"] .ai-unit-row { background: var(--brand-soft); }
+[data-theme="dark"] .ai-unit-row.is-saved { background: #12291f; border-color: #1f4a33; }
+[data-theme="dark"] .ai-saved-pill { background: #12291f; color: #7ad6a0; }
+[data-theme="dark"] .ai-button { background: var(--brand-soft); border-color: var(--brand-tint); color: var(--brand-ink); }
+[data-theme="dark"] .ai-notes { background: #2e2513; color: #f0cf8a; }
+[data-theme="dark"] .ai-notes.ok { background: #12291f; color: #7ad6a0; }
+[data-theme="dark"] .ai-disclaimer { background: #2e2513; border-color: #5a4518; color: #e9cf96; }
+[data-theme="dark"] .ai-disclaimer strong { color: #f6dca0; }
+[data-theme="dark"] .ai-disclaimer svg { color: #f0b93a; }

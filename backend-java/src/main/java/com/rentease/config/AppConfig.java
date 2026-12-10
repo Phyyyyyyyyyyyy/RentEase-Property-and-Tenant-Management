@@ -48,6 +48,9 @@ public final class AppConfig {
     public final String supabaseBucket;
     public final Path mediaDir;
     public final Path frontendDist;
+    /** Google Gemini key for the AI features (help chat, reading files). Empty turns them off. */
+    public final String geminiApiKey;
+    public final String assistantModel;
 
     private AppConfig(Map<String, String> env, Path backendDir, List<Path> envFiles) {
         this.env = env;
@@ -69,6 +72,8 @@ public final class AppConfig {
         supabaseServiceKey = or(get("SUPABASE_SERVICE_KEY"), or(get("SUPABASE_SECRET_KEY"), ""));
         supabaseBucket = or(get("SUPABASE_BUCKET"), "rentease-media");
         mediaDir = path(get("MEDIA_DIR"), backendDir.resolve("media"));
+        geminiApiKey = or(get("GEMINI_API_KEY"), "");
+        assistantModel = or(get("ASSISTANT_MODEL"), "gemini-3.5-flash-lite");
         frontendDist = path(get("FRONTEND_DIST"), backendDir.resolve("..").resolve("frontend").resolve("dist").normalize());
     }
 
