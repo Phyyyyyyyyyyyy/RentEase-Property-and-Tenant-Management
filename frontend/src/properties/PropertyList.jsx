@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { usePageTitle } from '../shared/components/AppLayout';
 import Icon from '../shared/components/Icon';
@@ -13,13 +14,15 @@ export default function PropertyList() {
   const aiEnabled = useAssistantEnabled();
   usePageTitle(isOwner ? 'My Properties' : 'Managed Properties', isOwner ? 'My properties' : 'Managed properties');
   const { data, error } = useApi('/owner/properties/');
+  const actionsRef = useRef(null);
+  const actionsVisible = useOnScreen(actionsRef);
 
   return (
     <div className="grid gap-6">
       <PageHeader title={isOwner ? 'My properties' : 'Managed properties'}
         text={isOwner ? "Add your rentals and their units. Properties with a vacant unit appear in tenants' search."
           : 'The properties their owners assigned to you. You review their applications and rent payments.'}>
-        {isOwner && <div className="flex flex-wrap items-center gap-2">
+        {isOwner && <div ref={actionsRef} className="flex flex-wrap items-center gap-2">
         {aiEnabled && <Link to="/owner/properties/import" className="ai-button no-underline">
           <Icon name="sparkle" size={16} />Create from a file (AI)
         </Link>}
@@ -28,6 +31,14 @@ export default function PropertyList() {
         </Link>
         </div>}
       </PageHeader>
+
+      {/* Once the header buttons scroll away, keep "Add property" one tap away (above the chat bubble). */}
+      {isOwner && !actionsVisible && (
+        <Link to="/owner/properties/new" aria-label="Add property"
+          className={`floating-add no-underline${aiEnabled ? ' above-chat' : ''}`}>
+          <Icon name="building" size={18} /><span>Add property</span>
+        </Link>
+      )}
 
       {error && <LoadError error={error} />}
       {!data && !error && <PageSkeleton />}
@@ -83,4 +94,17 @@ export default function PropertyList() {
       ))}
     </div>
   );
+}
+
+/** True while `ref`'s element is on screen (true until it has been measured). */
+function useOnScreen(ref) {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return visible;
 }

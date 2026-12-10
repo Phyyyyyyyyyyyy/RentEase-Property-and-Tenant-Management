@@ -150,3 +150,13 @@ img.profile-avatar-large { object-fit: cover; }
 .ai-disclaimer { display: flex; gap: 10px; align-items: flex-start; padding: 11px 13px; border: 1px solid #f3d38a; border-radius: 11px; background: #fff8e6; color: #6f4e0e; font-size: 12.5px; line-height: 1.55; }
 .ai-disclaimer svg { flex-shrink: 0; margin-top: 1px; color: #c98a06; }
 .ai-disclaimer strong { color: #5a3e06; }
+
+/* Floating "Add property" on My Properties, shown once the header button scrolls out of view */
+.floating-add { position: fixed; right: 22px; bottom: 22px; z-index: 39; display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: 999px; background: var(--brand); color: white; font-size: 14px; font-weight: 700; box-shadow: 0 10px 28px rgba(15,76,92,.35); animation: floating-add-in .18s ease-out; }
+.floating-add:hover { background: var(--brand-dark); }
+.floating-add.above-chat { bottom: 88px; }
+@keyframes floating-add-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 560px) {
+  .floating-add { right: 14px; bottom: 14px; }
+  .floating-add.above-chat { bottom: 78px; }
+}
