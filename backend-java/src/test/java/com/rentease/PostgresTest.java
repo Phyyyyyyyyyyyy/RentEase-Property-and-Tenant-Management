@@ -52,7 +52,7 @@ class PostgresTest extends ApiTest {
             assertThat(reader.get("SELECT username FROM users WHERE id = ?", id).str("username")).isEqualTo("postgres_test");
 
             List<Row> tables = reader.all("SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = 'public'");
-            assertThat(tables).anyMatch(t -> t.str("tablename").equals("gcash_checkouts"));
+            assertThat(tables).anyMatch(t -> t.str("tablename").equals("wallet_transactions"));
             for (Row t : tables) {
                 boolean locked = Boolean.TRUE.equals(t.get("rowsecurity"));
                 assertThat(locked).as(t.str("tablename")).isEqualTo(!t.str("tablename").equals("rentease_test_unrelated"));

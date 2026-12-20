@@ -3,7 +3,7 @@ import { api } from '../lib/api';
 
 let request = null; // asked once per page load, shared by every component
 
-/** True when the server has the AI features set up (GEMINI_API_KEY), so their buttons can show. */
+/** True when the server has the AI features set up (a Gemini key in the server settings), so their buttons can show. */
 export function useAssistantEnabled() {
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {

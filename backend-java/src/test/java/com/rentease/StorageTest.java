@@ -139,10 +139,10 @@ class StorageTest extends ApiTest {
     @Test
     @DisplayName("uploads to a private bucket and serves the image back")
     void uploadsAndServes() {
-        Response response = upload("gcash_qr", new FilePart("qr.png", PNG), "gcash_number", "09171234567", "gcash_name", "Alice B");
+        Response response = upload("profile_photo", new FilePart("me.png", PNG));
         assertThat(response.status()).isEqualTo(200);
-        String url = response.str("user.gcash_qr");
-        assertThat(url).matches("^/media/gcash_qr/qr_[0-9a-f]+\\.png$");
+        String url = response.str("user.photo");
+        assertThat(url).matches("^/media/profile_photos/[\\w-]+\\.png$");
 
         assertThat(BUCKETS).containsExactly(Map.entry("media", false));
         assertThat(OBJECTS).containsKey(key(url));
@@ -152,7 +152,7 @@ class StorageTest extends ApiTest {
         assertThat(image.status()).isEqualTo(200);
         assertThat(image.header("content-type")).isEqualTo("image/png");
         assertThat(image.text().getBytes(StandardCharsets.ISO_8859_1).length).isPositive();
-        assertThat(reload("users", user).str("gcash_qr")).isEqualTo(url.replace("/media/", ""));
+        assertThat(reload("users", user).str("profile_photo")).isEqualTo(url.replace("/media/", ""));
     }
 
     @Test

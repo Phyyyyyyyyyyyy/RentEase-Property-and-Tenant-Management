@@ -2,7 +2,6 @@ package com.rentease;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
@@ -18,7 +17,6 @@ import com.rentease.payments.entity.Ledger;
 import com.rentease.payments.entity.Ledger.Line;
 import com.rentease.leasing.entity.Tenancy;
 import com.rentease.support.ApiTest;
-import com.rentease.support.Client.FilePart;
 import com.rentease.support.Response;
 import com.rentease.util.Fmt;
 
@@ -40,7 +38,7 @@ class PaymentsTest extends ApiTest {
 
     @BeforeEach
     void setUp() {
-        owner = makeUser("owner", "owner", "gcash_number", "09171234567", "gcash_name", "Ana Santos");
+        owner = makeUser("owner", "owner");
         otherOwner = makeUser("other_owner", "owner");
         tenant = makeUser("tenant", "tenant");
         otherTenant = makeUser("other_tenant", "tenant");
@@ -155,110 +153,76 @@ class PaymentsTest extends ApiTest {
         assertThat(count("SELECT COUNT(*) AS n FROM rent_charges")).isZero();
     }
 
-    // ------------------------------------------------------------ tenant GCash
+    // ----------------------------------------------------------- tenant wallet
 
-    String gcashUrl() {
-        return "/payments/" + tenancyRow.id() + "/gcash/";
+    Response topUp(String amount) {
+        return client.post("/wallet/top-ups/", map("amount", amount, "gateway", "mock_gcash"));
     }
 
-    Response submit(Object... overrides) {
-        Map<String, Object> form = map("amount", "8000", "reference_number", REF, "paid_on", day, "note", "");
-        form.putAll(map(overrides));
-        return client.postForm(gcashUrl(), form);
-    }
-
-    @Test
-    @DisplayName("tenant GCash: shows the owner's GCash and the balance")
-    void showsGcash() {
-        Response r = client.get(gcashUrl());
-        assertThat(r.str("gcash.name")).isEqualTo("Ana Santos");
-        assertThat(r.str("gcash.number")).isEqualTo("09171234567");
-        assertThat(r.isNull("gcash.qr")).isTrue();
-        assertThat(r.at("gcash").size()).isEqualTo(3);
-        assertThat(r.str("ledger.balance")).isEqualTo("24000.00");
-        assertThat(r.str("ledger.suggested_amount")).isEqualTo("24000.00");
+    Response payRent(String amount) {
+        return client.post("/wallet/rent/" + tenancyRow.id() + "/pay/", map("amount", amount));
     }
 
     @Test
-    @DisplayName("tenant GCash: stays pending until the owner confirms")
-    void staysPending() {
-        assertThat(submit().status()).isEqualTo(201);
+    @DisplayName("tenant wallet: a sandbox top-up adds to the balance and the history")
+    void topUpAddsBalance() {
+        assertThat(topUp("10000").str("message")).contains("₱10,000.00");
+        Response wallet = client.get("/wallet/");
+        assertThat(wallet.str("balance")).isEqualTo("10000.00");
+        assertThat(wallet.bool("sandbox")).isTrue();
+        assertThat(wallet.size("history")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("tenant wallet: top-ups must be between ₱1 and ₱50,000")
+    void topUpLimits() {
+        for (String amount : List.of("0", "-100", "50000.01")) {
+            assertThat(topUp(amount).has("errors.amount")).as(amount).isTrue();
+        }
+        assertThat(client.get("/wallet/").str("balance")).isEqualTo("0.00");
+    }
+
+    @Test
+    @DisplayName("tenant wallet: paying rent moves the money to the owner and counts at once")
+    void paysRent() {
+        topUp("10000");
+        assertThat(payRent("8000").status()).isEqualTo(200);
         Row payment = db.get("SELECT * FROM payments");
-        assertThat(List.of(payment.str("status"), payment.str("method"))).containsExactly("pending", "gcash");
+        assertThat(List.of(payment.str("status"), payment.str("method"))).containsExactly("confirmed", "wallet");
         assertThat(payment.num("recorded_by_id")).isEqualTo(tenant.id());
-        assertThat(ledger().balance()).isEqualTo(2400000);
+        assertThat(ledger().balance()).isEqualTo(1600000);
+        assertThat(client.get("/wallet/").str("balance")).isEqualTo("2000.00");
+        client.login(owner);
+        assertThat(client.get("/wallet/").str("balance")).isEqualTo("8000.00");
     }
 
     @Test
-    @DisplayName("tenant GCash: needs an unused 13-digit reference number")
-    void referenceRules() {
-        assertThat(submit("reference_number", "12345").has("errors.reference_number")).isTrue();
+    @DisplayName("tenant wallet: can't pay more than the wallet holds, or a zero amount")
+    void notEnoughFunds() {
+        topUp("5000");
+        Response tooMuch = payRent("8000");
+        assertThat(tooMuch.status()).isEqualTo(400);
+        assertThat(tooMuch.str("message")).contains("does not have enough funds");
+        assertThat(payRent("0").has("errors.amount")).isTrue();
         assertThat(count("SELECT COUNT(*) AS n FROM payments")).isZero();
-        submit();
-        assertThat(submit("amount", "500").list("errors.reference_number").get(0)).contains("already been submitted");
-        assertThat(count("SELECT COUNT(*) AS n FROM payments")).isEqualTo(1);
+        assertThat(client.get("/wallet/").str("balance")).isEqualTo("5000.00");
     }
 
     @Test
-    @DisplayName("tenant GCash: accepts a rejected reference again")
-    void rejectedReferenceReusable() {
-        submit();
-        db.run("UPDATE payments SET status = 'rejected'");
-        submit();
-        assertThat(count("SELECT COUNT(*) AS n FROM payments WHERE status = 'pending'")).isEqualTo(1);
-    }
-
-    @Test
-    @DisplayName("tenant GCash: rejects a future date and a zero amount")
-    void futureAndZero() {
-        Response future = submit("paid_on", Fmt.addDays(day, 1));
-        assertThat(future.list("errors.paid_on")).containsExactly("The payment date cannot be in the future.");
-        Response zero = submit("amount", "0", "reference_number", "9999999999999");
-        assertThat(zero.list("errors.amount")).containsExactly("Ensure this value is greater than or equal to 1.");
-        assertThat(count("SELECT COUNT(*) AS n FROM payments")).isZero();
-    }
-
-    @Test
-    @DisplayName("tenant GCash: can't pay by GCash if the owner hasn't set it up")
-    void ownerWithoutGcash() {
-        db.run("UPDATE users SET gcash_number = '' WHERE id = ?", owner.id());
-        Response response = submit();
-        assertThat(response.status()).isEqualTo(400);
-        assertThat(response.str("message")).contains("has not set up GCash");
-        assertThat(count("SELECT COUNT(*) AS n FROM payments")).isZero();
-    }
-
-    @Test
-    @DisplayName("tenant GCash: can't pay into someone else's tenancy")
+    @DisplayName("tenant wallet: can't pay into someone else's tenancy")
     void othersTenancy() {
         client.login(otherTenant);
-        assertThat(submit().status()).isEqualTo(404);
+        topUp("8000");
+        assertThat(payRent("8000").status()).isEqualTo(404);
+        assertThat(client.get("/wallet/").str("balance")).isEqualTo("8000.00");
     }
 
     @Test
-    @DisplayName("tenant GCash: cancels your own pending submission")
-    void cancelsOwn() {
-        submit();
-        Row payment = db.get("SELECT * FROM payments");
-        assertThat(client.get("/payments/").bool("history.0.recorded_by_me")).isTrue();
-        client.post("/payments/submissions/" + payment.id() + "/cancel/");
-        assertThat(count("SELECT COUNT(*) AS n FROM payments")).isZero();
-    }
-
-    @Test
-    @DisplayName("tenant GCash: shows the payments overview, newest month first")
+    @DisplayName("tenant wallet: shows the payments overview, newest month first")
     void overviewNewestFirst() {
         Response r = client.get("/payments/");
         assertThat(pluck(r, "ledgers.0.lines", "state")).containsExactly("due", "overdue", "overdue");
         assertThat(List.of(r.str("ledgers.0.balance"), r.str("ledgers.0.overdue"))).containsExactly("24000.00", "16000.00");
-    }
-
-    @Test
-    @DisplayName("tenant GCash: saves a receipt screenshot")
-    void savesScreenshot() {
-        byte[] png = HexFormat.of().parseHex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489");
-        assertThat(submit("proof", new FilePart("receipt.png", png)).status()).isEqualTo(201);
-        assertThat(client.get("/payments/").str("history.0.proof")).matches("^/media/payment_proofs/receipt_[0-9a-f]+\\.png$");
     }
 
     // ---------------------------------------------------------- owner payments
@@ -360,7 +324,6 @@ class PaymentsTest extends ApiTest {
         Response r = client.get("/owner/payments/");
         assertThat(List.of(r.size("ledgers"), r.size("pending"))).containsExactly(1, 1);
         assertThat(r.str("outstanding")).isEqualTo("24000.00");
-        assertThat(r.bool("gcash_ready")).isTrue();
         assertThat(client.get("/badges/").num("pending_payments")).isEqualTo(1);
     }
 
@@ -388,27 +351,11 @@ class PaymentsTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("profile: shows GCash fields only to owners")
-    void gcashFieldsOwnersOnly() {
+    @DisplayName("profile: has no GCash fields, since tenants pay through the wallet")
+    void noGcashFields() {
         assertThat(client.get("/profile/").has("user.gcash_number")).isFalse();
         client.login(owner);
-        assertThat(client.get("/profile/").str("user.gcash_number")).isEqualTo("09171234567");
-    }
-
-    @Test
-    @DisplayName("profile: validates the owner's GCash number")
-    void validatesGcashNumber() {
-        client.login(otherOwner);
-        Map<String, Object> data = map("first_name", "Ben", "last_name", "Cruz", "email", "other_owner@example.com", "phone", "",
-            "gcash_name", "Ben Cruz", "gcash_number", "12345");
-        assertThat(client.postForm("/profile/", data).has("errors.gcash_number")).isTrue();
-        assertThat(reload("users", otherOwner).str("gcash_number")).isEmpty();
-        data.put("gcash_number", "0918 765 4321");
-        client.postForm("/profile/", data);
-        assertThat(reload("users", otherOwner).str("gcash_number")).isEqualTo("09187654321");
-        data.put("gcash_number", "09187654321");
-        data.put("gcash_name", "");
-        assertThat(client.postForm("/profile/", data).has("errors.gcash_name")).isTrue();
+        assertThat(client.get("/profile/").has("user.gcash_number")).isFalse();
     }
 
     @Test
