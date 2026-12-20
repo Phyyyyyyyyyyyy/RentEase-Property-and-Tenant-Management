@@ -80,16 +80,22 @@ class NotificationsTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("tells the owner about GCash payments and the tenant about the decision")
+    @DisplayName("tells the owner and tenant about wallet payments, and the tenant about a rejected payment")
     void paymentNotices() {
         Row tenancy = makeApplication(tenant, unit, "status", "approved", "approved_at", Fmt.nowIso());
+        db.run("UPDATE units SET status = 'occupied' WHERE id = ?", unit.id());
         client.login(tenant);
-        client.postForm("/payments/" + tenancy.id() + "/gcash/", map("amount", "8000", "reference_number", "1234567890123",
-            "paid_on", Fmt.today()));
-        assertThat(inbox(owner).get(0).str("message")).contains("sent a ₱8,000.00 GCash payment");
-        Row payment = db.get("SELECT id FROM payments");
+        client.post("/wallet/top-ups/", Map.of("amount", "8000", "gateway", "mock_gcash"));
+        assertThat(client.post("/wallet/rent/" + tenancy.id() + "/pay/", Map.of("amount", "8000")).status()).isEqualTo(200);
+        assertThat(inbox(owner).get(0).str("message")).contains("paid ₱8,000.00 rent").contains("RentEase Wallet");
+        assertThat(inbox(tenant).get(inbox(tenant).size() - 1).str("message")).contains("₱8,000.00 rent payment");
+
+        // An older GCash submission still waiting for the owner can be rejected, and the tenant hears why.
+        long payment = db.insert("""
+            INSERT INTO payments (tenancy_id, amount, method, reference_number, paid_on, status, recorded_by_id, created_at)
+            VALUES (?, 800000, 'gcash', '1234567890123', ?, 'pending', ?, ?)""", tenancy.id(), Fmt.today(), tenant.id(), Fmt.nowIso());
         client.login(owner);
-        client.post("/owner/payments/" + payment.id() + "/reject/", Map.of("reason", "Not in my GCash history"));
+        client.post("/owner/payments/" + payment + "/reject/", Map.of("reason", "Not in my GCash history"));
         List<Row> tenantInbox = inbox(tenant);
         assertThat(tenantInbox.get(tenantInbox.size() - 1).str("message")).contains("was rejected: Not in my GCash history");
     }

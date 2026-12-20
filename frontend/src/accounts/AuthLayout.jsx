@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { asset } from '../shared/lib/constants';
+import { setPageMeta } from '../shared/lib/meta';
+import LegalLinks from '../legal/LegalLinks';
 import AuthSlideshow from './AuthSlideshow';
 import { ThemeToggle } from '../shared/components/ui';
 
@@ -39,10 +41,10 @@ function LogoEmblem() {
 }
 
 /** Two-column sign-in / register page: brand panel on the left, the form card on the right. */
-export default function AuthLayout({ title, visualClass = '', visual, children }) {
+export default function AuthLayout({ title, description, visualClass = '', visual, children }) {
   useEffect(() => {
-    document.title = `${title} · RentEase`;
-  }, [title]);
+    setPageMeta(title, description);
+  }, [title, description]);
 
   return (
     <div className="auth-layout">
@@ -58,6 +60,7 @@ export default function AuthLayout({ title, visualClass = '', visual, children }
       <section className="auth-form-side">
         <ThemeToggle className="auth-theme-toggle" />
         {children}
+        <LegalLinks className="auth-legal" />
       </section>
     </div>
   );

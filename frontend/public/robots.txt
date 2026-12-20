@@ -1,0 +1,12 @@
+# RentEase: only the public pages are worth indexing. Everything else needs a sign-in,
+# and the API and uploaded images must never show up in search results.
+User-agent: *
+Allow: /$
+Allow: /login
+Allow: /register
+Allow: /privacy
+Allow: /terms
+Allow: /brand/
+Disallow: /
+
+Sitemap: https://reactjs-rentease.onrender.com/sitemap.xml

@@ -25,7 +25,7 @@ export default function Login() {
   };
 
   return (
-    <AuthLayout title="Sign in" visual={(
+    <AuthLayout title="Sign in" description="Sign in to RentEase to manage your properties, rental applications, leases and rent payments." visual={(
       <div className="auth-copy">
         <h1>{tagline.title}</h1>
         <p>{tagline.body}</p>

@@ -11,6 +11,7 @@
    utility classes always win when both apply to the same element. */
 @import "./styles/styles.css" layer(components);
 @import "./styles/app.css" layer(components);
+@import "./styles/legal.css" layer(components);
 @import "./styles/dark.css" layer(components);
 @import "./styles/motion.css" layer(components);
 
