@@ -1,6 +1,8 @@
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import AuthLayout from './AuthLayout';
+import { setNextAfterSignIn } from '../shared/components/guards';
 import { BusyButton, Field, FormErrors, Messages } from '../shared/components/ui';
+import { useAuth } from '../shared/context/AuthContext';
 import { useFlash } from '../shared/context/FlashContext';
 import { useForm } from '../shared/hooks/useForm';
 import { api } from '../shared/lib/api';
@@ -9,6 +11,7 @@ import { REGISTER_TAGLINES, useRandomPick } from './authTaglines';
 export default function Register() {
   const tagline = useRandomPick(REGISTER_TAGLINES);
   const { flash } = useFlash();
+  const { setUser } = useAuth();
   const navigate = useNavigate();
   // A sign-up link like /register?code=ABCD-1234 fills in the referral code.
   const [params] = useSearchParams();
@@ -22,13 +25,22 @@ export default function Register() {
     e.preventDefault();
     form.submit(async (values) => {
       const data = await api('/auth/register/', { method: 'POST', body: values });
-      flash('success', data.message);
-      navigate('/login');
+      // Sign the new account in straight away and open the welcome page. If that fails
+      // (for example the sign-in rate limit), fall back to the sign-in page.
+      try {
+        const session = await api('/auth/login/', { method: 'POST', body: { username: values.username, password: values.password1 } });
+        // Signing in makes this guest-only page redirect; send that redirect to /welcome.
+        setNextAfterSignIn('/welcome');
+        setUser(session.user);
+      } catch {
+        flash('success', data.message);
+        navigate('/login');
+      }
     });
   };
 
   return (
-    <AuthLayout title="Create account" visualClass="register-visual" visual={(
+    <AuthLayout title="Create account" description="Create a RentEase account with the referral code from your property owner or administrator." visualClass="register-visual" visual={(
       <div className="auth-copy">
         <h1>{tagline.title}</h1>
         <p>{tagline.body}</p>

@@ -36,6 +36,13 @@ export function RequireAuth({ roles, children }) {
   return children;
 }
 
+let nextAfterSignIn = null;
+
+/** Where the guest pages send the user once they are signed in (used once), e.g. '/welcome' after sign-up. */
+export function setNextAfterSignIn(path) {
+  nextAfterSignIn = path;
+}
+
 /**
  * Login and register pages: signed-in users go on to ?next= (the page they
  * wanted before signing in) or else their dashboard.
@@ -44,7 +51,8 @@ export function GuestOnly({ children }) {
   const { user } = useAuth();
   const [params] = useSearchParams();
   if (user) {
-    const next = params.get('next');
+    const next = nextAfterSignIn || params.get('next');
+    nextAfterSignIn = null;
     // Only follow in-app paths, never another site.
     const safe = next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\');
     return <Navigate to={safe ? next : dashboardPath(user)} replace />;

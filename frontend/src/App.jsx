@@ -8,7 +8,10 @@ import UserList from './admin/UserList';
 import Login from './accounts/Login';
 import Register from './accounts/Register';
 import { AdminDashboard, ManagerDashboard, OwnerDashboard, TenantDashboard } from './accounts/Dashboards';
-import NotFound from './shared/components/NotFound';
+import NotFound, { PublicNotFound } from './shared/components/NotFound';
+import Privacy from './legal/Privacy';
+import Terms from './legal/Terms';
+import Welcome from './accounts/Welcome';
 import Notifications from './payments/Notifications';
 import Finances from './properties/Finances';
 import OwnerApplications from './leasing/OwnerApplications';
@@ -57,6 +60,8 @@ export default function App() {
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
       <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/terms" element={<Terms />} />
 
       <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route path="/dashboard" element={<Home />} />
@@ -64,6 +69,7 @@ export default function App() {
         <Route path="/dashboard/owner" element={role(['owner'], <OwnerDashboard />)} />
         <Route path="/dashboard/tenant" element={role(['tenant'], <TenantDashboard />)} />
         <Route path="/dashboard/manager" element={role(['manager'], <ManagerDashboard />)} />
+        <Route path="/welcome" element={<Welcome />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/profile/edit" element={<ProfileEdit />} />
         <Route path="/notifications" element={<Notifications />} />
@@ -97,8 +103,9 @@ export default function App() {
         <Route path="/owner/finances" element={role(['owner'], <Finances />)} />
         <Route path="/owner/payments/tenancy/:id" element={role(['owner', 'manager'], <OwnerTenancy />)} />
 
-        <Route path="*" element={<NotFound />} />
+        {user && <Route path="*" element={<NotFound />} />}
       </Route>
+      {!user && <Route path="*" element={<PublicNotFound />} />}
     </Routes>
   );
 }
