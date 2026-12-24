@@ -110,6 +110,7 @@ Environment variables:
 - `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` (required for images): from Supabase **Project Settings > API Keys** (the project URL and a **secret key**, `sb_secret_...`, or the legacy **service_role** key; `SUPABASE_SECRET_KEY` works as the name too). Images then go to a private Supabase Storage bucket, `rentease-media`, which the app creates on first upload (change the name with `SUPABASE_BUCKET`). Keep the secret key out of Git.
 - `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (recommended): on every start, creates that admin account if it's missing, or sets its password if it exists (so it also recovers a locked-out admin). The password must pass the normal password rules; the log says what happened.
 - `SEED_DEMO_DATA=true` (optional): create the demo accounts and properties on startup. Also set `DEMO_PASSWORD` to something private, or anyone who reads this README can sign in as `admin`.
+- `SENTRY_DSN` (optional): sends an alert through [Sentry](https://sentry.io) when the server hits an unexpected error. Copy it from Sentry's **Project Settings > Client Keys (DSN)**. Only the type of error and where in the code it happened are sent. Leave it unset to turn alerts off.
 - Don't set `PORT`, `HOST`, `COOKIE_SECURE`, or `TRUST_PROXY` on Render; the app sets them correctly by itself there.
 
 To try the production build locally without Docker: `npm run build` in `frontend/`, `./mvnw package` in `backend-java/`, then `java -jar backend-java/target/rentease-api.jar` from the repository root, and open http://127.0.0.1:8000/.

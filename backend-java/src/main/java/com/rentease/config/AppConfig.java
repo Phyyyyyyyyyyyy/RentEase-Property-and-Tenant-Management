@@ -51,6 +51,8 @@ public final class AppConfig {
     /** Google Gemini key for the AI features (help chat, reading files). Empty turns them off. */
     public final String geminiApiKey;
     public final String assistantModel;
+    /** Where Sentry sends error alerts. Empty turns them off. */
+    public final String sentryDsn;
 
     private AppConfig(Map<String, String> env, Path backendDir, List<Path> envFiles) {
         this.env = env;
@@ -74,6 +76,7 @@ public final class AppConfig {
         mediaDir = path(get("MEDIA_DIR"), backendDir.resolve("media"));
         geminiApiKey = or(get("GEMINI_API_KEY"), "");
         assistantModel = or(get("ASSISTANT_MODEL"), "gemini-3.5-flash-lite");
+        sentryDsn = or(get("SENTRY_DSN"), "").strip();
         frontendDist = path(get("FRONTEND_DIST"), backendDir.resolve("..").resolve("frontend").resolve("dist").normalize());
     }
 

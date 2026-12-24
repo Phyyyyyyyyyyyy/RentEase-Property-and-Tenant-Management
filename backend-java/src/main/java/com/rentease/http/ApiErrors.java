@@ -22,9 +22,11 @@ public class ApiErrors {
     private static final Logger log = LoggerFactory.getLogger(ApiErrors.class);
 
     private final AppConfig config;
+    private final ErrorAlerts alerts;
 
     public ApiErrors(AppConfig config) {
         this.config = config;
+        this.alerts = new ErrorAlerts(config);
     }
 
     @ExceptionHandler(ApiException.class)
@@ -44,6 +46,7 @@ public class ApiErrors {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).contentType(MediaType.TEXT_PLAIN).body("Not found");
         }
         log.error("Unexpected error", error);
+        alerts.report(error);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("message", "Something went wrong on the server. Please try again.");
         // Details only with DEBUG=true in .env; the stack trace is never sent.
