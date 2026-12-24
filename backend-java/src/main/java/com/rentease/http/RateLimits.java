@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
  *   badCodesPerAddress  10 wrong referral codes per network address per 15 minutes
  *   aiChat              20 help-chat questions per user per hour
  *   aiFiles             10 files read by AI per user per hour
+ *   cardCheckout        20 card payments started per user per hour
  */
 @Component
 public class RateLimits {
@@ -23,7 +24,8 @@ public class RateLimits {
         "signupPerAddress", new long[] {10, 60 * 60_000L},
         "badCodesPerAddress", new long[] {10, 15 * 60_000L},
         "aiChat", new long[] {20, 60 * 60_000L},
-        "aiFiles", new long[] {10, 60 * 60_000L});
+        "aiFiles", new long[] {10, 60 * 60_000L},
+        "cardCheckout", new long[] {20, 60 * 60_000L});
 
     private final Map<String, RateLimiter> limiters = new ConcurrentHashMap<>();
 

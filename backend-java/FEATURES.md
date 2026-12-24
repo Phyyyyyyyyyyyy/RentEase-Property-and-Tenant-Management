@@ -111,9 +111,9 @@ com/rentease/
 | Layer | Files |
 |---|---|
 | entity | `Payment`, `Ledger` (+ `Ledger.Line`), `UtilityBill`, `WalletTransaction`, `Notification` |
-| repository | `PaymentRepository`, `RentChargeRepository`, `UtilityBillRepository`, `WalletRepository`, `NotificationRepository` |
-| service | `BillingService`, `PaymentService`, `WalletService`, `NotificationService`, `ReceiptService`, `StatementService` |
-| controller | `PaymentsController`, `WalletController`, `NotificationsController`, `ReceiptsController`, `StatementsController`, `PaymentJson` |
+| repository | `PaymentRepository`, `RentChargeRepository`, `UtilityBillRepository`, `WalletRepository`, `StripeCheckoutRepository`, `NotificationRepository` |
+| service | `BillingService`, `PaymentService`, `WalletService`, `StripeService` (+ `StripeClient`), `NotificationService`, `ReceiptService`, `StatementService` |
+| controller | `PaymentsController`, `WalletController`, `StripeController`, `NotificationsController`, `ReceiptsController`, `StatementsController`, `PaymentJson` |
 
 **CRUD**
 - Payment: owner records / lists; tenant lists their history (`/api/payments/`, `/api/owner/payments/`)
@@ -133,6 +133,9 @@ com/rentease/
   - `MOCK_WALLET` off (the default on a real database): none of these run; history stays readable.
 - `PaymentService.recordUtilityPaid`: the owner marks a utility bill paid. Voiding that payment
   makes the bill unpaid again.
+- `StripeService` (card payment demo, Stripe test mode only, off without a test key):
+  - `start`: opens a checkout on Stripe's page.
+  - `sync`: asks Stripe which checkouts were paid and records each one once.
 - `NotificationService.remindTenant`: **reminders**. One when rent is due within 5 days, and one
   each month while rent is overdue. A dedupe key stops repeats.
 - `NotificationService.notify`: used by every feature for application, payment and lease

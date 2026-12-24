@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { usePageTitle } from '../shared/components/AppLayout';
 import Icon from '../shared/components/Icon';
 import { balanceTone, MonthsTable, PaymentStatus, ReceiptLink, WalletOffNotice } from './payments';
@@ -19,11 +19,16 @@ export default function TenantPayments() {
   const { data, error, reload } = useApi('/payments/');
   const { data: wallet, error: walletError, reload: reloadWallet } = useApi('/wallet/');
   const { run, busyKey, justDone } = useAction();
+  const checkingCard = useCardPayments(data?.card, reload);
 
   const payRent = (ledger, amount) => run(`rent-${ledger.tenancy.id}`, `/wallet/rent/${ledger.tenancy.id}/pay/`, {
     body: { amount },
     confirm: { title: 'Pay your rent from your wallet?', details: [['Amount', peso(amount)]], action: `Pay ${peso(amount)}`, icon: 'wallet' },
     onDone: () => { reload(); reloadWallet(); },
+  });
+  const payByCard = (ledger, amount) => run(`card-${ledger.tenancy.id}`, `/payments/stripe/${ledger.tenancy.id}/checkout/`, {
+    body: { amount },
+    onDone: (result) => { if (result?.url?.startsWith('https://checkout.stripe.com/')) window.location.assign(result.url); },
   });
   const payUtility = (bill) => run(`utility-${bill.id}`, `/wallet/utilities/${bill.id}/pay/`, {
     confirm: {
@@ -54,7 +59,9 @@ export default function TenantPayments() {
             <Link to="/wallet" className="secondary-button">Cash in / manage wallet</Link>
           </div>}
           {data.ledgers.map((ledger) => <LedgerCard key={ledger.tenancy.id} ledger={ledger} wallet={wallet} walletOn={walletOn}
-            onPay={(amount) => payRent(ledger, amount)} busy={busyKey === `rent-${ledger.tenancy.id}`} />)}
+            onPay={(amount) => payRent(ledger, amount)} busy={busyKey === `rent-${ledger.tenancy.id}`}
+            onPayByCard={data.card?.enabled ? (amount) => payByCard(ledger, amount) : null}
+            cardBusy={checkingCard || busyKey === `card-${ledger.tenancy.id}`} />)}
           {data.ledgers.length === 0 && (data.utilities?.length || 0) === 0 && (
             <EmptyState icon="wallet" title="No rent to pay yet"
               text="Once an owner approves your application, your monthly rent and payment options appear here.">
@@ -110,7 +117,46 @@ export default function TenantPayments() {
   );
 }
 
-function LedgerCard({ ledger, wallet, walletOn, onPay, busy }) {
+/**
+ * Card payments on Stripe's test page: after coming back from Stripe, or if an earlier one was
+ * left unfinished, ask the server to check them with Stripe. True while it is checking.
+ */
+function useCardPayments(card, reload) {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const { flash, notify } = useFlash();
+  const [checking, setChecking] = useState(false);
+  const checked = useRef(false);
+  const returned = params.get('card'); // "done" or "cancelled", set by the server's return address
+  const pending = Boolean(card?.enabled && card.pending);
+
+  useEffect(() => {
+    if (!card || checked.current || (!pending && !returned)) return;
+    checked.current = true;
+    // `flash` survives removing ?card= from the address; `notify` is for staying on the page.
+    const say = (type, text) => (returned ? flash : notify)(type, text);
+    const check = async () => {
+      setChecking(true);
+      try {
+        const result = pending ? await api('/payments/stripe/sync/', { method: 'POST' }) : null;
+        if (result?.payment_ids.length) say('success', result.message);
+        else if (returned === 'cancelled') say('error', 'Card payment cancelled. Nothing was paid.');
+        else if (returned && pending) say('error', 'Stripe has not confirmed that payment yet. Reload this page in a minute before paying again.');
+        if (result?.payment_ids.length) reload();
+      } catch (error) {
+        if (returned) say('error', error.message);
+      } finally {
+        setChecking(false);
+        if (returned) navigate('/payments', { replace: true });
+      }
+    };
+    check();
+  }, [card, pending, returned, reload, navigate, flash, notify]);
+
+  return checking;
+}
+
+function LedgerCard({ ledger, wallet, walletOn, onPay, busy, onPayByCard, cardBusy }) {
   const t = ledger.tenancy;
   const owner = t.owner;
   const balance = positive(ledger.balance);
@@ -150,7 +196,12 @@ function LedgerCard({ ledger, wallet, walletOn, onPay, busy }) {
             className="secondary-button">Advance one month</button>
           <BusyButton type="button" disabled={!enoughFunds} busy={busy} busyText="Paying…" onClick={() => onPay(paymentAmount)}
             className="primary-button">Pay {peso(paymentAmount || 0)}</BusyButton>
+          {onPayByCard && <BusyButton type="button" disabled={!(paymentAmount >= 50)} busy={cardBusy} busyText="Please wait…"
+            onClick={() => onPayByCard(paymentAmount)} className="secondary-button">Pay by card (test)</BusyButton>}
         </div>
+        {onPayByCard && <p className="m-0 text-xs text-slate-500">
+          <strong>Card payments are a demo: no real money moves.</strong> On Stripe's page use card 4242 4242 4242 4242, any future date and any CVC. Never enter a real card. Minimum ₱50.
+        </p>}
         <p className="m-0 text-xs text-slate-500">Rent is applied to the oldest unpaid month first. Any amount above your current balance becomes advance credit for future rent.</p>
         {wallet && paymentAmount > Number(wallet.balance) && <Link to="/wallet" className="text-xs font-semibold text-brand">Top up your wallet to cover this amount.</Link>}
         {!wallet && <span className="text-xs text-slate-500">Wallet balance must load before payment.</span>}

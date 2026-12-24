@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import PublicPage, { ContactDetails } from './PublicPage';
 
-const UPDATED = 'December 20, 2026';
+const UPDATED = 'December 24, 2026';
 
 export default function Terms() {
   return (
@@ -35,6 +35,10 @@ export default function Terms() {
           take real money, and a wallet balance can't be withdrawn. A payment counts toward your rent only as
           recorded in RentEase. While the wallet is turned off, past activity stays visible but it can't be topped up
           or used to pay.
+        </p>
+        <p>
+          Paying by card, where it is offered, is also a test: it uses Stripe's test mode and takes no real money.
+          Use only the test card shown, never a real one.
         </p>
 
         <h2>Acceptable use</h2>

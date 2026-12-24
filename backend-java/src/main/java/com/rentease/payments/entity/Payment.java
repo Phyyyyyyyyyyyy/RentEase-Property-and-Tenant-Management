@@ -30,7 +30,8 @@ public record Payment(long id, long tenancyId, long amount, String method, Strin
         new String[] {"other", "Other"});
     public static final Map<String, String> METHOD_LABEL = Map.of(
         "wallet", "RentEase Wallet", "cash", "Cash (in person)", "check", "Check deposit",
-        "online_bank", "Online bank deposit", "bank", "Bank transfer", "other", "Other", "gcash", "GCash");
+        "online_bank", "Online bank deposit", "bank", "Bank transfer", "other", "Other", "gcash", "GCash",
+        "stripe", "Card (Stripe test)");
 
     /**
      * What the payment is for. Reservation payments count toward a rent-to-own contract price but

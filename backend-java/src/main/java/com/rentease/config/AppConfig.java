@@ -58,6 +58,8 @@ public final class AppConfig {
     public final boolean mockWallet;
     /** Where Sentry sends error alerts. Empty turns them off. */
     public final String sentryDsn;
+    /** Stripe TEST key for the card payment demo. Empty turns it off; live keys are refused. */
+    public final String stripeSecretKey;
 
     private AppConfig(Map<String, String> env, Path backendDir, List<Path> envFiles) {
         this.env = env;
@@ -83,6 +85,7 @@ public final class AppConfig {
         assistantModel = or(get("ASSISTANT_MODEL"), "gemini-3.5-flash-lite");
         mockWallet = flag(get("MOCK_WALLET"), databaseUrl.isBlank() && !onRender);
         sentryDsn = or(get("SENTRY_DSN"), "").strip();
+        stripeSecretKey = or(get("STRIPE_SECRET_KEY"), "").strip();
         frontendDist = path(get("FRONTEND_DIST"), backendDir.resolve("..").resolve("frontend").resolve("dist").normalize());
     }
 
