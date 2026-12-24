@@ -1,6 +1,6 @@
 import PublicPage, { ContactDetails } from './PublicPage';
 
-const UPDATED = 'December 20, 2026';
+const UPDATED = 'December 24, 2026';
 
 /**
  * Privacy policy. It describes what this code actually stores and sends; update it
@@ -50,6 +50,7 @@ export default function Privacy() {
           <li><strong>Render</strong> hosts the website.</li>
           <li><strong>Supabase</strong> stores the database and uploaded images in a private storage bucket.</li>
           <li><strong>Google Gemini</strong> powers the optional AI assistant. Only when you use it, the text you type, and any receipt image or property details you ask it to read, are sent to Google to produce an answer. Don't use the assistant if you don't want that.</li>
+          <li><strong>Stripe</strong> runs the optional card payment demo, in test mode only. If you try it, we send Stripe the amount and a record number, not your name or email. The test card is typed on Stripe's own page, and RentEase never sees it. Don't enter a real card.</li>
           <li><strong>Sentry</strong> may alert us when the website has an error. It receives the type of error and where in our code it happened, not your name, your email or what you typed.</li>
         </ul>
 

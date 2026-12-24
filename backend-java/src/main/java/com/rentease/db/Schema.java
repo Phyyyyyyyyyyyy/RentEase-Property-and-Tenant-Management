@@ -210,11 +210,22 @@ public class Schema {
           paid_at TEXT
         );
         CREATE INDEX IF NOT EXISTS utility_bills_tenancy ON utility_bills (tenancy_id, status, due_date);
+        CREATE TABLE IF NOT EXISTS stripe_checkouts (
+          id BIGSERIAL PRIMARY KEY,
+          session_id TEXT NOT NULL UNIQUE,
+          tenancy_id BIGINT NOT NULL REFERENCES applications (id) ON DELETE CASCADE,
+          tenant_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+          amount BIGINT NOT NULL CHECK (amount > 0),
+          status TEXT NOT NULL DEFAULT 'pending',
+          payment_id BIGINT REFERENCES payments (id) ON DELETE SET NULL,
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS stripe_checkouts_tenant ON stripe_checkouts (tenant_id, status);
         """;
 
     static final List<String> APP_TABLES = List.of("users", "sessions", "referral_codes", "properties", "units",
         "applications", "leases", "expenses", "notifications", "rent_charges", "payments",
-        "property_photos", "wallets", "wallet_transactions", "utility_bills");
+        "property_photos", "wallets", "wallet_transactions", "utility_bills", "stripe_checkouts");
 
     /** Keep RentEase tables reachable only through the backend's own connection (Supabase's anon/authenticated roles get nothing). */
     public static final String SUPABASE_LOCKDOWN = """

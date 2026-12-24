@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { usePageTitle } from '../shared/components/AppLayout';
-import { BusyButton, Field, FormErrors, LoadError, PageHeader, PageSkeleton } from '../shared/components/ui';
+import { Field, FormErrors, LoadError, PageHeader, PageSkeleton } from '../shared/components/ui';
 import { useApi } from '../shared/hooks/useApi';
 import { formatDate, peso } from '../shared/lib/format';
 import { useForm } from '../shared/hooks/useForm';
 import { api } from '../shared/lib/api';
 import { useAuth } from '../shared/context/AuthContext';
-import { useFlash } from '../shared/context/FlashContext';
 import { WalletOffNotice } from './payments';
+import DemoCheckout from './DemoCheckout';
+
+const GATEWAYS = { mock_gcash: 'GCash', mock_maya: 'Maya' };
+const MAX_TOP_UP = 50000; // the server checks this too
 
 const LABELS = {
   sandbox_top_up: 'Sandbox top-up', rent_payment: 'Rent paid', rent_received: 'Rent received',
@@ -19,20 +22,28 @@ export default function Wallet() {
   usePageTitle('Digital Wallet', 'Wallet');
   const { user, walletOn } = useAuth();
   const { data, error, reload } = useApi('/wallet/');
-  const { notify } = useFlash();
   const topUpForm = useForm({ amount: '', gateway: 'mock_gcash' });
   const isTenant = user.role === 'tenant';
   const [cashInOpen, setCashInOpen] = useState(false);
+  const [checkout, setCheckout] = useState(null); // { amount, gateway } while the demo pay screens are open
 
-  const topUp = (event) => {
+  const startCheckout = (event) => {
     event.preventDefault();
-    topUpForm.submit(async (values) => {
-      const result = await api('/wallet/top-ups/', { method: 'POST', body: values });
-      notify('success', `${result.message} Reference: ${result.reference}`);
+    const { amount, gateway } = topUpForm.values;
+    const valid = /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) >= 1 && Number(amount) <= MAX_TOP_UP;
+    topUpForm.setErrors(valid ? {} : { amount: ['Enter an amount from ₱1 to ₱50,000.'] });
+    if (valid) setCheckout({ amount, gateway });
+  };
+
+  const topUp = async () => {
+    try {
+      const result = await api('/wallet/top-ups/', { method: 'POST', body: checkout });
       topUpForm.setValue('amount', '');
-      reload();
       setCashInOpen(false);
-    });
+      return result;
+    } finally {
+      reload();
+    }
   };
 
   return (
@@ -57,9 +68,9 @@ export default function Wallet() {
         {isTenant && walletOn && cashInOpen && <section className="grid gap-3 rounded-2xl border border-line bg-white p-5 sm:p-6">
           <div><h2 className="m-0 text-base font-bold text-slate-900">Cash in / top up</h2>
             <p className="m-0 mt-1 text-sm text-slate-500">Choose a mock gateway and add test funds. Each sandbox top-up is capped at ₱50,000.</p></div>
-          <form className="form-stack max-w-xl" onSubmit={topUp} noValidate>
+          <form className="form-stack max-w-xl" onSubmit={startCheckout} noValidate>
             <FormErrors errors={topUpForm.errors} />
-            <div className="form-grid two">
+            <div className="form-grid two items-start">
               <Field label="Mock gateway" error={topUpForm.errors.gateway}>
                 <select {...topUpForm.bind('gateway')}><option value="mock_gcash">Mock GCash</option><option value="mock_maya">Mock Maya</option></select>
               </Field>
@@ -67,7 +78,7 @@ export default function Wallet() {
                 <input {...topUpForm.bind('amount')} type="number" min="1" max="50000" step="0.01" placeholder="1,000.00" />
               </Field>
             </div>
-            <div className="form-actions"><BusyButton className="primary-button" busy={topUpForm.busy} busyText="Simulating top-up…">Add sandbox funds</BusyButton></div>
+            <div className="form-actions"><button type="submit" className="primary-button">Continue to mock {GATEWAYS[topUpForm.values.gateway]}</button></div>
           </form>
         </section>}
 
@@ -84,6 +95,8 @@ export default function Wallet() {
           </ul> : <p className="m-0 mt-2 text-sm text-slate-500">No wallet activity yet.</p>}
         </section>
       </>}
+      {checkout && <DemoCheckout gateway={GATEWAYS[checkout.gateway]} amount={checkout.amount}
+        onPay={topUp} onClose={() => setCheckout(null)} />}
     </div>
   );
 }
