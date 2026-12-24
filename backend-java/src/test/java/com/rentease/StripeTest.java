@@ -2,6 +2,7 @@ package com.rentease;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import com.rentease.config.AppConfig;
 import com.rentease.db.Row;
 import com.rentease.http.ApiException;
 import com.rentease.payments.service.CardCheckout;
@@ -69,6 +71,21 @@ class StripeTest extends ApiTest {
         Row unit = makeUnit(makeProperty(owner, "Lahug Apartments"), "101", 8000, "occupied");
         tenancy = makeApplication(tenant, unit, "status", "approved", "approved_at", Fmt.today() + "T02:00:00.000Z");
         client.login(tenant);
+    }
+
+    static boolean allowed(Map<String, String> env) {
+        return StripeService.allowed(AppConfig.isolated(env, Path.of(".")));
+    }
+
+    @Test
+    void testCardsAreRefusedWhereTestMoneyIsOff() {
+        String key = "sk_test_" + "a".repeat(24);
+        assertThat(allowed(Map.of("STRIPE_SECRET_KEY", key))).isTrue();
+        assertThat(allowed(Map.of())).isFalse();
+        assertThat(allowed(Map.of("STRIPE_SECRET_KEY", key.replace("test", "live")))).isFalse();
+        assertThat(allowed(Map.of("STRIPE_SECRET_KEY", key, "MOCK_WALLET", "false"))).isFalse();
+        assertThat(allowed(Map.of("STRIPE_SECRET_KEY", key, "DATABASE_URL", "postgresql://db"))).isFalse();
+        assertThat(allowed(Map.of("STRIPE_SECRET_KEY", key, "RENDER", "true"))).isFalse();
     }
 
     @AfterEach

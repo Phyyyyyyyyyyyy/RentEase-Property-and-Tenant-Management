@@ -24,7 +24,8 @@ import com.rentease.util.Fmt;
 
 /**
  * Paying rent by card on Stripe's test page: a demo, no real money moves. Off unless
- * STRIPE_SECRET_KEY holds a Stripe TEST key.
+ * STRIPE_SECRET_KEY holds a Stripe TEST key, and always off where the test wallet is off
+ * (MOCK_WALLET, e.g. on the live site): a test card must not settle real rent.
  *
  * 1. start(): opens a Stripe checkout and remembers it as pending. Nothing counts as paid yet.
  * 2. The tenant pays on Stripe's page and comes back to Rent & Payments.
@@ -56,13 +57,20 @@ public class StripeService {
         this.notifications = notifications;
         this.limits = limits;
         String key = config.stripeSecretKey;
-        if (StripeClient.isTestKey(key)) {
+        if (allowed(config)) {
             stripe = new StripeClient(key, json.mapper());
             log.info("card payments: on (Stripe test mode, no real money)");
+        } else if (!key.isEmpty() && !config.mockWallet) {
+            log.warn("card payments: off, because MOCK_WALLET is off, so test cards can't settle real rent");
         } else if (!key.isEmpty()) {
             // The setting itself is not logged.
             log.warn("card payments: off, because STRIPE_SECRET_KEY is not a Stripe test key (sk_test_...)");
         }
+    }
+
+    /** Test cards need a test key, and a site where test money is allowed. */
+    public static boolean allowed(AppConfig config) {
+        return config.mockWallet && StripeClient.isTestKey(config.stripeSecretKey);
     }
 
     /** Use a different checkout (tests), or null to turn card payments off. */
