@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import com.rentease.accounts.entity.User;
 import com.rentease.accounts.service.Users;
+import com.rentease.config.AppConfig;
 import com.rentease.db.Db;
 import com.rentease.db.Row;
 import com.rentease.http.ApiException;
@@ -28,12 +29,19 @@ import com.rentease.util.Fmt;
  *
  * Every money movement runs in a transaction with the wallet row locked, so two payments at the
  * same moment can't overspend.
+ *
+ * With MOCK_WALLET off (the default on a real database) nothing can be topped up or paid from the
+ * wallet; balances and history stay readable, and owners record payments themselves.
  */
 @Service
 public class WalletService {
     private static final long MAX_TOP_UP = 5_000_000L; // ₱50,000 per simulated checkout
     private static final String NOT_ENOUGH = "Your wallet does not have enough funds.";
 
+    private static final String TURNED_OFF = "The test wallet is turned off on this site. Please pay your owner directly; "
+        + "they will record the payment and you'll get a receipt.";
+
+    private final AppConfig config;
     private final Db db;
     private final WalletRepository wallets;
     private final PaymentRepository payments;
@@ -42,8 +50,9 @@ public class WalletService {
     private final BillingService billing;
     private final NotificationService notifications;
 
-    public WalletService(Db db, WalletRepository wallets, PaymentRepository payments, UtilityBillRepository utilities,
-            PaymentService paymentService, BillingService billing, NotificationService notifications) {
+    public WalletService(AppConfig config, Db db, WalletRepository wallets, PaymentRepository payments,
+            UtilityBillRepository utilities, PaymentService paymentService, BillingService billing, NotificationService notifications) {
+        this.config = config;
         this.db = db;
         this.wallets = wallets;
         this.payments = payments;
@@ -51,6 +60,11 @@ public class WalletService {
         this.paymentService = paymentService;
         this.billing = billing;
         this.notifications = notifications;
+    }
+
+    /** Every action that adds or spends test credits starts here. */
+    private void requireOn() {
+        if (!config.mockWallet) throw ApiException.fail(TURNED_OFF);
     }
 
     private static String newReference(String prefix) {
@@ -92,6 +106,7 @@ public class WalletService {
 
     /** A simulated GCash or Maya top-up. */
     public TopUp topUp(User user, Form form) {
+        requireOn();
         Long amount = form.money("amount", true, 1);
         String gateway = form.choice("gateway", List.of(new String[] {"mock_gcash", "Mock GCash"}, new String[] {"mock_maya", "Mock Maya"}));
         if (amount != null && amount > MAX_TOP_UP) form.error("amount", "Sandbox top-ups are limited to ₱50,000 each.");
@@ -106,6 +121,7 @@ public class WalletService {
 
     /** The tenant pays rent from the wallet: it moves to the owner and counts as a confirmed payment. */
     public void payRent(long tenancyId, User user, Form form) {
+        requireOn();
         Tenancy tenancy = paymentService.tenantTenancy(tenancyId, user.id());
         Long amount = form.money("amount", true, 1);
         form.check();
@@ -136,6 +152,7 @@ public class WalletService {
 
     /** The tenant pays a utility charge they enter themselves (electricity, water, other). Returns the category name. */
     public String payTenantCharge(long tenancyId, User user, Form form) {
+        requireOn();
         Tenancy tenancy = paymentService.tenantTenancy(tenancyId, user.id());
         String category = form.choice("category", List.of(
             new String[] {"electricity", "Electricity"}, new String[] {"water", "Water"}, new String[] {"other", "Other"}));
@@ -166,6 +183,7 @@ public class WalletService {
 
     /** The tenant pays a utility bill the owner added. */
     public void payUtilityBill(long billId, User user) {
+        requireOn();
         Row bill = utilities.findTenantBill(billId, user.id()).orElseThrow(ApiException::notFound);
         String at = Fmt.nowIso();
         String reference = newReference("WALLET-");
@@ -200,7 +218,8 @@ public class WalletService {
         form.check();
         long billId = utilities.insert(tenancy.id(), category, description, amount, dueDate, user.id(), Fmt.nowIso());
         notifications.notify(tenancy.tenantId(), "payment", "A new " + category + " bill of " + Fmt.peso(amount)
-            + " is due " + dueDate + (description.isEmpty() ? "" : ": " + description) + ". Pay it from your RentEase Wallet.", "/payments");
+            + " is due " + dueDate + (description.isEmpty() ? "" : ": " + description)
+            + (config.mockWallet ? ". Pay it from your RentEase Wallet." : ". Please pay your owner directly."), "/payments");
         return billId;
     }
 }

@@ -11,11 +11,15 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(undefined); // undefined = still loading
   const [badges, setBadges] = useState({ pending_applications: 0, pending_payments: 0 });
+  const [walletOn, setWalletOn] = useState(false); // the test wallet can be topped up and pay bills
   const [loadError, setLoadError] = useState(null);
 
   useEffect(() => {
     api('/auth/session/')
-      .then((data) => setUser(data.user))
+      .then((data) => {
+        setWalletOn(Boolean(data.mock_wallet));
+        setUser(data.user);
+      })
       .catch((error) => setLoadError(error));
     const onSignedOut = () => setUser(null);
     window.addEventListener('rentease:signed-out', onSignedOut);
@@ -27,7 +31,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, setUser, badges, refreshBadges, loadError }}>
+    <AuthContext.Provider value={{ user, setUser, walletOn, badges, refreshBadges, loadError }}>
       {children}
     </AuthContext.Provider>
   );

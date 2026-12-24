@@ -8,6 +8,7 @@ import { useForm } from '../shared/hooks/useForm';
 import { api } from '../shared/lib/api';
 import { useAuth } from '../shared/context/AuthContext';
 import { useFlash } from '../shared/context/FlashContext';
+import { WalletOffNotice } from './payments';
 
 const LABELS = {
   sandbox_top_up: 'Sandbox top-up', rent_payment: 'Rent paid', rent_received: 'Rent received',
@@ -16,7 +17,7 @@ const LABELS = {
 
 export default function Wallet() {
   usePageTitle('Digital Wallet', 'Wallet');
-  const { user } = useAuth();
+  const { user, walletOn } = useAuth();
   const { data, error, reload } = useApi('/wallet/');
   const { notify } = useFlash();
   const topUpForm = useForm({ amount: '', gateway: 'mock_gcash' });
@@ -41,10 +42,10 @@ export default function Wallet() {
       {!data && !error && <PageSkeleton />}
       {data && <>
         <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5 sm:p-6">
-          <div><span className="text-xs font-bold uppercase tracking-wider text-slate-500">Available balance</span>
+          <div><span className="text-xs font-bold uppercase tracking-wider text-slate-500">{walletOn ? 'Available balance' : 'Test balance (not real money)'}</span>
             <strong className="mt-1 block text-3xl font-bold text-slate-900">{peso(data.balance)}</strong>
             <span className="text-xs font-semibold text-accent-700"></span></div>
-          {isTenant && <div className="flex flex-wrap gap-2">
+          {isTenant && walletOn && <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setCashInOpen((open) => !open)} className="secondary-button">
               {cashInOpen ? 'Close cash in' : 'Cash In'}
             </button>
@@ -52,7 +53,8 @@ export default function Wallet() {
           </div>}
         </section>
 
-        {isTenant && cashInOpen && <section className="grid gap-3 rounded-2xl border border-line bg-white p-5 sm:p-6">
+        {!walletOn && <WalletOffNotice role={user.role} />}
+        {isTenant && walletOn && cashInOpen && <section className="grid gap-3 rounded-2xl border border-line bg-white p-5 sm:p-6">
           <div><h2 className="m-0 text-base font-bold text-slate-900">Cash in / top up</h2>
             <p className="m-0 mt-1 text-sm text-slate-500">Choose a mock gateway and add test funds. Each sandbox top-up is capped at ₱50,000.</p></div>
           <form className="form-stack max-w-xl" onSubmit={topUp} noValidate>

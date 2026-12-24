@@ -5,6 +5,7 @@
  *   .row-done      the row or card you just acted on (confirmed, approved,
  *                  cancelled...) glows green for a moment (useAction's justDone).
  *   flash messages slide in; a success message draws its check mark.
+ *   questions      the "are you sure?" window slides in.
  *   buttons        press down slightly when clicked.
  *   bell count     pops when the number of unread notifications changes.
  *
@@ -45,6 +46,8 @@ tr.row-done > td { animation: re-done-cell 1.6s ease-out; }
 .alert-icon circle { transform-origin: center; animation: re-pop .35s ease-out both; }
 .alert-icon path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: re-draw .35s .2s ease-out forwards; }
 
+.confirm-dialog[open] { animation: re-alert-in .18s ease-out both; }
+
 /* ------------------------------------------------------------- buttons */
 .primary-button, .secondary-button, .danger-button, button.rounded-xl, a.rounded-xl { transition: transform .12s ease, background-color .15s ease, box-shadow .15s ease, border-color .15s ease; }
 .primary-button:active:not(:disabled), .secondary-button:active:not(:disabled), .danger-button:active:not(:disabled),
@@ -57,7 +60,7 @@ button.rounded-xl:active:not(:disabled), a.rounded-xl:active { transform: scale(
 /* ------------------------------------------------- reduce motion: off */
 @media (prefers-reduced-motion: reduce) {
   .row-done, tr.row-done > td, .messages .form-alert,
-  .alert-icon circle, .badge-pop { animation: none !important; }
+  .alert-icon circle, .badge-pop, .confirm-dialog[open] { animation: none !important; }
   .alert-icon path { animation: none !important; stroke-dashoffset: 0; }
   .primary-button, .secondary-button, .danger-button, button.rounded-xl, a.rounded-xl { transition: none; }
   /* Same selectors as the press rule above (with :not(:disabled)), so this one wins. */

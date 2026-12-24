@@ -14,7 +14,8 @@ export default function MyApplications() {
   const { run, busyKey, justDone } = useAction();
 
   const withdraw = (app) => run(`withdraw-${app.id}`, `/applications/${app.id}/withdraw/`, {
-    confirm: 'Withdraw this application?', onDone: reload,
+    confirm: { title: 'Withdraw this application?', action: 'Withdraw application', danger: true },
+    onDone: reload,
   });
 
   return (

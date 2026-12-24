@@ -82,12 +82,14 @@ function CodeList({ codes, onChange }) {
   };
   const signUpLink = (code) => `${window.location.origin}/register?code=${encodeURIComponent(code)}`;
   const toggle = (c) => run(`toggle-${c.id}`, null, {
-    confirm: c.is_active ? `Disable ${c.code}? Nobody can sign up with it until you enable it again.` : undefined,
+    confirm: c.is_active ? {
+      title: `Disable ${c.code}?`, text: 'Nobody can sign up with it until you enable it again.', action: 'Disable code', danger: true,
+    } : undefined,
     request: () => api(`/admin/referral-codes/${c.id}/`, { method: 'PUT', body: { is_active: !c.is_active } }),
     onDone: onChange,
   });
   const remove = (c) => run(`delete-${c.id}`, null, {
-    confirm: `Delete ${c.code}?`,
+    confirm: { title: `Delete ${c.code}?`, action: 'Delete code', danger: true },
     request: () => api(`/admin/referral-codes/${c.id}/`, { method: 'DELETE' }),
     onDone: onChange,
   });

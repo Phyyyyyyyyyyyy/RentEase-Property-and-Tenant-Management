@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 
 import com.rentease.accounts.entity.User;
 import com.rentease.accounts.service.Users;
+import com.rentease.db.Db;
 import com.rentease.db.Row;
 import com.rentease.http.ApiException;
 import com.rentease.http.Form;
@@ -17,6 +18,7 @@ import com.rentease.leasing.repository.TenancyRepository;
 import com.rentease.leasing.repository.TenancyRepository.Filter;
 import com.rentease.payments.entity.Ledger;
 import com.rentease.payments.entity.Payment;
+import com.rentease.payments.entity.UtilityBill;
 import com.rentease.payments.repository.PaymentRepository;
 import com.rentease.payments.repository.UtilityBillRepository;
 import com.rentease.util.Fmt;
@@ -33,13 +35,15 @@ public class PaymentService {
     /** Which status a payment must have for each owner action. */
     private static final Map<String, String> ALLOWED = Map.of("confirm", "pending", "reject", "pending", "void", "confirmed");
 
+    private final Db db;
     private final BillingService billing;
     private final PaymentRepository payments;
     private final UtilityBillRepository utilities;
     private final NotificationService notifications;
 
-    public PaymentService(BillingService billing, PaymentRepository payments, UtilityBillRepository utilities,
+    public PaymentService(Db db, BillingService billing, PaymentRepository payments, UtilityBillRepository utilities,
             NotificationService notifications) {
+        this.db = db;
         this.billing = billing;
         this.payments = payments;
         this.utilities = utilities;
@@ -130,6 +134,27 @@ public class PaymentService {
         return "Recorded " + Fmt.peso(amount) + " from " + Users.displayName(tenancy.tenant()) + ". " + status;
     }
 
+    /** The owner or manager received the money for a utility bill: records the payment and marks the bill paid. */
+    public String recordUtilityPaid(long billId, User user, Form form) {
+        Row bill = utilities.findRunBill(billId, user.id()).orElseThrow(ApiException::notFound);
+        String method = form.choice("method", Payment.METHODS);
+        form.check();
+        String category = UtilityBill.label(bill.str("category"));
+        String amount = Fmt.peso(bill.num("amount"));
+        String at = Fmt.nowIso();
+        db.tx(() -> {
+            UtilityBill current = utilities.lock(billId).orElseThrow(ApiException::notFound);
+            if (!current.isUnpaid()) throw ApiException.fail("This utility bill has already been paid.");
+            long paymentId = payments.insertConfirmed(current.tenancyId(), current.amount(), method, "", Fmt.today(),
+                category + " bill", user.id(), at, "utility");
+            utilities.markPaid(billId, paymentId, at);
+        });
+        notifications.notify(bill.lng("tenant_id"), "payment", "Your " + amount + " payment for the " + category + " bill at "
+            + bill.str("property_name") + " · " + bill.str("unit_name") + " was recorded. A receipt is in your payment history.",
+            "/payments");
+        return category + " bill marked paid. " + amount + " was recorded.";
+    }
+
     /**
      * confirm or reject a pending payment, or void a confirmed one. Returns the message to show.
      * `reasonValue` is the request's "reason" (used for reject and void).
@@ -156,8 +181,14 @@ public class PaymentService {
             String verb = decision.equals("void") ? "Voided" : "Rejected";
             message = verb + " " + Fmt.peso(amount) + " payment from " + tenant + ". It no longer counts toward the balance.";
         }
-        // Only applies if nobody handled the payment in the meantime.
-        if (!payments.review(payment.id(), allowed, status, ownerNote, Fmt.nowIso())) throw ApiException.fail(handled);
+        String newStatus = status;
+        String newNote = ownerNote;
+        db.tx(() -> {
+            // Only applies if nobody handled the payment in the meantime.
+            if (!payments.review(payment.id(), allowed, newStatus, newNote, Fmt.nowIso())) throw ApiException.fail(handled);
+            // The bill is owed again. Not for wallet payments: voiding those doesn't return the credits.
+            if (decision.equals("void") && !"wallet".equals(payment.str("method"))) utilities.reopen(payment.id());
+        });
         String where = payment.str("property_name") + " " + payment.str("unit_name");
         String tenantMessage = switch (decision) {
             case "confirm" -> "Your " + Fmt.peso(amount) + " " + payment.str("method_display") + " payment for " + where + " was confirmed.";

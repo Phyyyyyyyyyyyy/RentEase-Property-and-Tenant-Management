@@ -6,7 +6,8 @@ import com.rentease.db.Row;
 
 /**
  * A row of the utility_bills table: a bill (electricity, water, ...) the owner or manager adds
- * for a tenancy. The tenant pays it from the RentEase Wallet, which marks it "paid".
+ * for a tenancy. It becomes "paid" when the tenant pays it from the RentEase Wallet, or when the
+ * owner or manager records that they received the money.
  */
 public record UtilityBill(long id, long tenancyId, String category, String description, long amount, String dueDate,
         String status, Long paymentId, String paidAt, Long createdById, String createdAt) {

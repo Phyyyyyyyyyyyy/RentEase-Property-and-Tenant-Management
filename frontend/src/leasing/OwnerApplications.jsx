@@ -16,7 +16,11 @@ export default function OwnerApplications() {
   const { run, busyKey, justDone } = useAction();
 
   const approve = (app) => run(`approve-${app.id}`, `/owner/applications/${app.id}/approve/`, {
-    confirm: `Approve ${app.tenant.full_name} for ${app.unit.name}? The unit will be marked occupied and other pending applications for it will be rejected.`,
+    confirm: {
+      title: `Approve ${app.tenant.full_name} for ${app.unit.name}?`,
+      text: 'The unit will be marked occupied and other pending applications for it will be rejected.',
+      action: 'Approve tenant',
+    },
     onDone: reload,
   });
 

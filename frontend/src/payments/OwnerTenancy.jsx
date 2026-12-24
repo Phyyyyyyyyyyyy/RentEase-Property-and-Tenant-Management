@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { usePageTitle } from '../shared/components/AppLayout';
 import Icon from '../shared/components/Icon';
@@ -68,11 +68,23 @@ function TenancyView({ data, reload, run, busyKey, justDone }) {
     });
   };
 
+  const utilityPaid = (bill, method) => run(`utility-${bill.id}`, `/owner/payments/utilities/${bill.id}/paid/`, {
+    confirm: {
+      title: `Did you receive the money for this ${bill.category.toLowerCase()} bill?`,
+      details: [['Amount', peso(bill.amount)], ['Paid by', PAYMENT_METHODS.find(([value]) => value === method)?.[1]]],
+      action: 'Mark paid', icon: 'cash',
+    },
+    body: { method }, onDone: reload,
+  });
+
   const review = (p, decision) => {
     const question = {
-      confirm: 'Confirm you received this payment?',
-      reject: 'Reject this payment?',
-      void: `Void this ${peso(p.amount)} payment? Use this only to fix a mistake. It will stop counting toward the balance.`,
+      confirm: { title: 'Did you receive this payment?', details: [['Amount', peso(p.amount)]], action: 'Confirm payment', icon: 'cash' },
+      reject: { title: 'Reject this payment?', text: 'It will not count toward the balance.', action: 'Reject payment', danger: true },
+      void: {
+        title: `Void this ${peso(p.amount)} payment?`, text: 'Use this only to fix a mistake. It will stop counting toward the balance.',
+        action: 'Void payment', danger: true,
+      },
     }[decision];
     run(`${decision}-${p.id}`, `/owner/payments/${p.id}/${decision}/`, { confirm: question, onDone: reload });
   };
@@ -100,7 +112,7 @@ function TenancyView({ data, reload, run, busyKey, justDone }) {
 
       <section className="grid gap-4 rounded-2xl border border-line bg-white p-5 sm:p-6">
         <div><h2 className="m-0 text-base font-bold text-slate-900">Utility bills</h2>
-          <p className="m-0 mt-1 text-xs text-slate-500">Add a bill for the tenant. It will appear on their Rent & Payments page with a wallet payment button.</p></div>
+          <p className="m-0 mt-1 text-xs text-slate-500">Add a bill for the tenant. It will appear on their Rent & Payments page. When you receive the money, mark it paid here.</p></div>
         <form className="form-stack" onSubmit={addUtility} noValidate>
           <FormErrors errors={utilityForm.errors} />
           <div className="form-grid two">
@@ -119,7 +131,10 @@ function TenancyView({ data, reload, run, busyKey, justDone }) {
           {utilities.map((bill) => <li key={bill.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
             <span><strong className="text-sm text-slate-900">{bill.category} · {peso(bill.amount)}</strong>
               <small className="ml-2 text-xs text-slate-500">Due {formatDate(bill.due_date, 'M j, Y')}{bill.description && ` · ${bill.description}`}</small></span>
-            <span className={`rounded-full px-2 py-1 text-xs font-bold ${bill.status === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-accent-50 text-accent-700'}`}>{bill.status === 'paid' ? 'Paid' : 'Unpaid'}</span>
+            <span className="flex flex-wrap items-center gap-2">
+              <span className={`rounded-full px-2 py-1 text-xs font-bold ${bill.status === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-accent-50 text-accent-700'}`}>{bill.status === 'paid' ? 'Paid' : 'Unpaid'}</span>
+              {bill.status !== 'paid' && <MarkBillPaid busy={busyKey === `utility-${bill.id}`} onPaid={(method) => utilityPaid(bill, method)} />}
+            </span>
           </li>)}
         </ul>}
       </section>
@@ -250,5 +265,18 @@ function TenancyView({ data, reload, run, busyKey, justDone }) {
         )}
       </section>
     </div>
+  );
+}
+
+/** How the tenant paid a utility bill, and the button that records it. */
+function MarkBillPaid({ busy, onPaid }) {
+  const [method, setMethod] = useState('cash');
+  return (
+    <>
+      <select value={method} onChange={(e) => setMethod(e.target.value)} aria-label="How it was paid" className="w-auto py-1.5 text-xs">
+        {PAYMENT_METHODS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+      <BusyButton type="button" className="secondary-button py-1.5 text-xs" busy={busy} busyText="Saving…" onClick={() => onPaid(method)}>Mark paid</BusyButton>
+    </>
   );
 }

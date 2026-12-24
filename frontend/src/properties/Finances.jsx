@@ -173,7 +173,7 @@ function ExpenseForm({ properties, categories, today, onSaved }) {
 function ExpenseList({ data, onChange }) {
   const { run, busyKey } = useAction();
   const remove = (e) => run(`delete-${e.id}`, null, {
-    confirm: `Delete this ${peso(e.amount)} expense?`,
+    confirm: { title: `Delete this ${peso(e.amount)} expense?`, action: 'Delete expense', danger: true },
     request: () => api(`/owner/expenses/${e.id}/`, { method: 'DELETE' }),
     onDone: onChange,
   });

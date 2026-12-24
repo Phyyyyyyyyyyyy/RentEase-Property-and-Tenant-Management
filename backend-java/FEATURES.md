@@ -130,6 +130,9 @@ com/rentease/
   - `topUp`: simulated GCash or Maya top-up.
   - `payRent`, `payTenantCharge`, `payUtilityBill`: money moves from the tenant's wallet to the
     owner's wallet in one locked transaction, and the payment is confirmed at once.
+  - `MOCK_WALLET` off (the default on a real database): none of these run; history stays readable.
+- `PaymentService.recordUtilityPaid`: the owner marks a utility bill paid. Voiding that payment
+  makes the bill unpaid again.
 - `NotificationService.remindTenant`: **reminders**. One when rent is due within 5 days, and one
   each month while rent is overdue. A dedupe key stops repeats.
 - `NotificationService.notify`: used by every feature for application, payment and lease

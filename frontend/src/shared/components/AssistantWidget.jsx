@@ -7,7 +7,7 @@ import { Spinner } from './ui';
 
 /** Starter questions for each role, shown before the first message. */
 const SUGGESTIONS = {
-  tenant: ['How do I apply for a unit?', 'How do I pay rent from my wallet?', 'Where are my receipts?'],
+  tenant: ['How do I apply for a unit?', 'How do I pay my rent?', 'Where are my receipts?'],
   owner: ['How do I add a property?', 'How do I approve an application?', 'Where do I see my income?'],
   manager: ['Which properties can I manage?', 'How do I record a payment?', 'How do I approve an application?'],
   admin: ['How do I create a user?', 'How do referral codes work?', 'How do I deactivate an account?'],
