@@ -43,7 +43,7 @@ export default function Finances() {
   const reloadAll = () => { report.reload(); expenses.reload(); setChanges((n) => n + 1); };
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <PageHeader title="Finances" text="Rent and utility payments received, expenses, and net income for your properties.">
         <a className="secondary-button inline-flex items-center gap-2" href={`/api/owner/reports/export/?${range}`} download>
           <Icon name="file" size={16} />Export CSV
@@ -182,7 +182,7 @@ function ExpenseList({ data, onChange }) {
       <div className="panel-heading">
         <h2>Expenses · {peso(data.total)}</h2>
       </div>
-      <div className="table-wrap">
+      <div className="table-wrap relative">
         <table className="compact-table">
           <thead><tr><th>Date</th><th>Property</th><th>Category</th><th>Amount</th><th>Note</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>

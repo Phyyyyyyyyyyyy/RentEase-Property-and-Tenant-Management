@@ -20,7 +20,7 @@ export default function UserList() {
   };
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <PageHeader title="Users & Access"
         text="Create accounts, change roles, reset passwords, and deactivate accounts.">
         <div className="flex flex-wrap gap-2">
@@ -45,7 +45,7 @@ export default function UserList() {
             <EmptyState icon="users" title="No matching accounts" text={q ? `Nothing matches “${q}”.` : 'No accounts with this role yet.'} />
           ) : (
             <section className="panel">
-              <div className="table-wrap">
+              <div className="table-wrap relative">
                 <table className="compact-table">
                   <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Joined</th><th>Last sign-in</th><th><span className="sr-only">Actions</span></th></tr></thead>
                   <tbody>

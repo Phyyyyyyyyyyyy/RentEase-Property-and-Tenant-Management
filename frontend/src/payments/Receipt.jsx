@@ -25,7 +25,7 @@ export default function Receipt() {
           <Icon name="receipt" size={16} />Print / save as PDF
         </button>
       </div>
-      <article className="rounded-2xl border border-line bg-white p-8 print:border-0">
+      <article className="rounded-2xl border border-line bg-white p-6 sm:p-8 print:border-0">
         <header className="flex items-start justify-between gap-4 border-b border-slate-200 pb-5">
           <div className="flex items-center gap-3">
             <img src={asset('brand/rentease-app-icon-3d-192.png')} alt="" width="52" height="52" className="-m-1 shrink-0" />
@@ -69,7 +69,7 @@ function Row({ label, value }) {
   return (
     <div className="flex justify-between gap-6">
       <dt className="text-slate-500">{label}</dt>
-      <dd className="m-0 text-right font-semibold text-slate-900">{value}</dd>
+      <dd className="m-0 min-w-0 text-right font-semibold text-slate-900 [overflow-wrap:anywhere]">{value}</dd>
     </div>
   );
 }
