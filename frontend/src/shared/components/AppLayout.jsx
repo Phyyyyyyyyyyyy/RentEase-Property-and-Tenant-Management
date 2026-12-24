@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { useFlash } from '../context/FlashContext';
 import { api } from '../lib/api';
 import { asset, ROLE_MENUS } from '../lib/constants';
+import { setPageMeta } from '../lib/meta';
+import LegalLinks from '../../legal/LegalLinks';
 import AssistantWidget from './AssistantWidget';
 import ErrorBoundary from './ErrorBoundary';
 import Icon from './Icon';
@@ -16,7 +18,7 @@ export function usePageTitle(heading, tabTitle = heading) {
   const setHeading = useContext(PageTitleContext);
   useEffect(() => {
     setHeading(heading);
-    document.title = `${tabTitle} · RentEase`;
+    setPageMeta(tabTitle);
   }, [heading, tabTitle, setHeading]);
 }
 
@@ -116,6 +118,7 @@ export default function AppLayout() {
           </nav>
           <div className="sidebar-footer">
             <SignOutButton className="logout-button" />
+            <LegalLinks className="sidebar-legal" />
           </div>
         </aside>
         <div className="mobile-overlay" hidden={!menuOpen} onClick={() => setMenuOpen(false)} />

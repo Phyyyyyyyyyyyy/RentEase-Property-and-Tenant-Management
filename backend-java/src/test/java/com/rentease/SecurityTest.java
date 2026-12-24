@@ -53,7 +53,7 @@ class SecurityTest extends ApiTest {
     @BeforeEach
     void world() {
         admin = makeUser("root", "admin");
-        owner = makeUser("owner", "owner", "gcash_number", "09171234567", "gcash_name", "Ana Santos");
+        owner = makeUser("owner", "owner");
         otherOwner = makeUser("owner2", "owner");
         tenant = makeUser("tenant", "tenant");
         otherTenant = makeUser("tenant2", "tenant");
@@ -65,6 +65,7 @@ class SecurityTest extends ApiTest {
         tenancy = makeApplication(tenant, occupied, "status", "approved", "approved_at", approvedAt);
     }
 
+    /** An older GCash submission waiting for the owner (tenants can no longer create these). */
     long gcashPayment() {
         return db.insert("""
             INSERT INTO payments (tenancy_id, amount, method, reference_number, paid_on, status, recorded_by_id, created_at)
@@ -87,6 +88,14 @@ class SecurityTest extends ApiTest {
         } finally {
             pool.shutdown();
         }
+    }
+
+    Response topUp(String amount) {
+        return client.post("/wallet/top-ups/", map("amount", amount, "gateway", "mock_gcash"));
+    }
+
+    Response payRent(String amount) {
+        return client.post("/wallet/rent/" + tenancy.id() + "/pay/", map("amount", amount));
     }
 
     static long statusCount(List<Response> responses, int status) {
@@ -123,9 +132,12 @@ class SecurityTest extends ApiTest {
         Row theirApp = makeApplication(otherTenant, vacant, "message", "PRIVATE");
         long theirPayment = gcashPayment();
         client.login(otherTenant);
-        // Another tenant's tenancy and payment.
-        assertThat(client.get("/payments/" + tenancy.id() + "/gcash/").status()).isEqualTo(404);
-        assertThat(client.post("/payments/submissions/" + theirPayment + "/cancel/").status()).isEqualTo(404);
+        // Another tenant's tenancy, receipt and statement.
+        topUp("8000");
+        assertThat(payRent("8000").status()).isEqualTo(404);
+        assertThat(client.get("/wallet/").str("balance")).isEqualTo("8000.00");
+        assertThat(client.get("/payments/" + theirPayment + "/receipt/").status()).isEqualTo(404);
+        assertThat(client.get("/payments/" + tenancy.id() + "/statement/").status()).isEqualTo(404);
 
         client.login(tenant);
         assertThat(client.get("/applications/" + theirApp.id() + "/").status()).isEqualTo(404);
@@ -164,20 +176,19 @@ class SecurityTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("4. Edit the price: rent comes from the server; a claimed amount counts only when the owner confirms")
+    @DisplayName("4. Edit the price: rent comes from the server; a payment counts only with money in the wallet")
     void editThePrice() {
         client.login(tenant);
         // A tenant can't change the rent.
         assertThat(client.put("/owner/units/" + occupied.id() + "/", Map.of("monthly_rent", 1, "name", "102")).status()).isEqualTo(403);
-        // Claiming a huge GCash payment does nothing until the owner checks it.
+        // Claiming a huge payment without the money in the wallet is refused, and so is a huge top-up.
         String before = client.get("/payments/").str("ledgers.0.balance");
-        assertThat(client.postForm("/payments/" + tenancy.id() + "/gcash/",
-            map("amount", "99999999", "reference_number", REF, "paid_on", Fmt.today())).status()).isEqualTo(201);
+        assertThat(payRent("99999999").status()).isEqualTo(400);
+        assertThat(topUp("99999999").has("errors.amount")).isTrue();
         Response after = client.get("/payments/");
         assertThat(after.str("ledgers.0.balance")).isEqualTo(before);
         assertThat(after.str("ledgers.0.credit")).isEqualTo("0.00");
-        // Extra fields can't set the rent of a new charge or the payment status.
-        assertThat(db.get("SELECT status FROM payments").str("status")).isEqualTo("pending");
+        assertThat(count("SELECT COUNT(*) AS n FROM payments")).isZero();
         assertThat(db.all("SELECT amount FROM rent_charges")).allMatch(c -> c.num("amount") == 800000);
     }
 
@@ -201,10 +212,11 @@ class SecurityTest extends ApiTest {
         }
 
         client.login(tenant);
-        assertThat(client.postForm("/payments/" + tenancy.id() + "/gcash/", map("amount", "-100", "reference_number", REF,
-            "paid_on", Fmt.today())).has("errors.amount")).isTrue();
-        assertThat(client.postForm("/payments/" + tenancy.id() + "/gcash/", map("amount", "0", "reference_number", "1111111111111",
-            "paid_on", Fmt.today())).has("errors.amount")).isTrue();
+        for (String amount : List.of("-100", "0")) {
+            assertThat(topUp(amount).has("errors.amount")).as(amount).isTrue();
+            assertThat(payRent(amount).has("errors.amount")).as(amount).isTrue();
+        }
+        assertThat(client.get("/wallet/").str("balance")).isEqualTo("0.00");
         assertThat(client.get("/browse/", Map.of("max_rent", "-1")).bool("invalid_filter")).isTrue();
 
         assertThat(count("SELECT COUNT(*) AS n FROM payments")).isZero();
@@ -222,15 +234,15 @@ class SecurityTest extends ApiTest {
         assertThat(client.post("/owner/payments/" + id + "/confirm/").status()).isEqualTo(403);
         assertThat(client.post("/owner/payments/tenancy/" + tenancy.id() + "/", Map.of("amount", "8000", "method", "cash",
             "paid_on", Fmt.today())).status()).isEqualTo(403);
-        // Sneaking a status into a GCash submission is ignored: it stays pending.
-        client.postForm("/payments/" + tenancy.id() + "/gcash/", map("amount", "8000", "reference_number", "5555555555555",
-            "paid_on", Fmt.today(), "status", "confirmed", "method", "cash"));
+        // Paying from an empty wallet records nothing, even with a status and method sneaked in.
+        Response empty = client.post("/wallet/rent/" + tenancy.id() + "/pay/", map("amount", "8000", "status", "confirmed",
+            "method", "cash"));
+        assertThat(empty.status()).isEqualTo(400);
         assertThat(db.all("SELECT status, method FROM payments ORDER BY id").stream().map(p -> p.str("status") + "/" + p.str("method")).toList())
-            .containsExactly("pending/gcash", "pending/gcash");
-        // A reference number already used for another payment is refused.
-        Response reused = client.postForm("/payments/" + tenancy.id() + "/gcash/", map("amount", "8000", "reference_number", REF,
-            "paid_on", Fmt.today()));
-        assertThat(reused.list("errors.reference_number").get(0)).contains("already been submitted");
+            .containsExactly("pending/gcash");
+        // Tenants can't bill themselves or pay into the owner's wallet directly.
+        assertThat(client.post("/owner/payments/tenancy/" + tenancy.id() + "/utilities/", map("category", "water", "amount", "1",
+            "due_date", Fmt.today())).status()).isEqualTo(403);
     }
 
     @Test
@@ -238,16 +250,21 @@ class SecurityTest extends ApiTest {
     void raceConditions() throws Exception {
         client.login(tenant);
         client.get("/auth/session/"); // the CSRF cookie, before the copies are made
-        List<Response> submissions = atOnce(20, i -> c -> c.postForm("/payments/" + tenancy.id() + "/gcash/",
-            map("amount", "8000", "reference_number", "7777777777777", "paid_on", Fmt.today())));
-        assertThat(statusCount(submissions, 201)).isEqualTo(1);
+        topUp("8000");
+        // Twenty payments of the whole wallet at once: only one gets the money.
+        List<Response> payments = atOnce(20, i -> c -> c.post("/wallet/rent/" + tenancy.id() + "/pay/", map("amount", "8000")));
+        assertThat(statusCount(payments, 200)).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) AS n FROM payments")).isEqualTo(1);
+        assertThat(client.get("/wallet/").str("balance")).isEqualTo("0.00");
 
+        // Applying ten times at once (as a tenant without a rental, since renters can't apply) files one application.
+        client.login(otherTenant);
+        client.get("/auth/session/");
         List<Response> applies = atOnce(10, i -> c -> c.post("/browse/" + prop.id() + "/apply/", Map.of("unit", vacant.id())));
         assertThat(statusCount(applies, 201)).isEqualTo(1);
 
         client.login(owner);
-        long payment = db.get("SELECT id FROM payments").id();
+        long payment = gcashPayment();
         List<Response> confirms = atOnce(10, i -> c -> c.post("/owner/payments/" + payment + "/confirm/"));
         assertThat(statusCount(confirms, 200)).isEqualTo(1);
 
@@ -339,10 +356,6 @@ class SecurityTest extends ApiTest {
         Response served = client.raw("GET", ok.str("user.photo"), Map.of());
         assertThat(served.header("content-type")).isEqualTo("image/png");
         assertThat(served.header("x-content-type-options")).isEqualTo("nosniff");
-        // Payment receipts too.
-        Response receipt = client.postForm("/payments/" + tenancy.id() + "/gcash/", map("amount", "8000", "reference_number", REF,
-            "paid_on", Fmt.today(), "proof", new FilePart("r.pdf", "%PDF-1.4".getBytes(StandardCharsets.UTF_8))));
-        assertThat(receipt.list("errors.proof").get(0)).contains("Upload a valid image");
     }
 
     @Test

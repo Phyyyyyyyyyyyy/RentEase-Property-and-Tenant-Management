@@ -87,7 +87,6 @@ class ManagerTest extends ApiTest {
         long notMine = pay(other, "2222222222222", approvedAt);
         Response overview = client.get("/owner/payments/");
         assertThat(ids(overview, "pending")).containsExactly(mine);
-        assertThat(overview.bool("gcash_ready")).isTrue();
         assertThat(client.post("/owner/payments/" + notMine + "/confirm/").status()).isEqualTo(404);
         assertThat(client.post("/owner/payments/" + mine + "/confirm/").status()).isEqualTo(200);
         assertThat(client.get("/owner/payments/tenancy/" + other.id() + "/").status()).isEqualTo(404);

@@ -83,3 +83,13 @@ export const ROLE_MENUS = {
 export function asset(path) {
   return `${import.meta.env.BASE_URL}${path}`;
 }
+
+/**
+ * How people reach whoever runs RentEase, shown on the Privacy and Terms pages.
+ * Fill these in with real details; while both are empty the pages say to contact the
+ * administrator who gave you your referral code.
+ */
+export const CONTACT = {
+  email: '',
+  address: '',
+};
