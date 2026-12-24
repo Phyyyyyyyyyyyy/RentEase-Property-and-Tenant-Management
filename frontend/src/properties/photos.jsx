@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useConfirm } from '../shared/context/ConfirmContext';
 import { useFlash } from '../shared/context/FlashContext';
 import { api } from '../shared/lib/api';
 import Icon from '../shared/components/Icon';
@@ -135,6 +136,7 @@ export function PhotoManager({ propertyId, initialPhotos, canEdit }) {
     if (problems.length) notify('error', problems.join(' '));
   };
 
+  const ask = useConfirm();
   const act = async (key, request) => {
     setBusyKey(key);
     try {
@@ -148,8 +150,9 @@ export function PhotoManager({ propertyId, initialPhotos, canEdit }) {
     }
   };
   const makeCover = (photo) => act(`cover-${photo.id}`, () => api(`/owner/photos/${photo.id}/cover/`, { method: 'POST' }));
-  const remove = (photo) => {
-    if (!window.confirm('Remove this photo? Tenants will no longer see it.')) return;
+  const remove = async (photo) => {
+    const sure = await ask({ title: 'Remove this photo?', text: 'Tenants will no longer see it.', action: 'Remove photo', danger: true });
+    if (!sure) return;
     act(`remove-${photo.id}`, () => api(`/owner/photos/${photo.id}/`, { method: 'DELETE' }));
   };
 

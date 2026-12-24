@@ -15,10 +15,14 @@ export default function OwnerPayments() {
   const [reasons, setReasons] = useState({});
 
   const confirmPayment = (p) => run(`confirm-${p.id}`, `/owner/payments/${p.id}/confirm/`, {
-    confirm: `Confirm you received ${peso(p.amount)} with reference ${p.reference_number}?`, onDone: reload,
+    confirm: {
+      title: 'Did you receive this payment?', details: [['Amount', peso(p.amount)], ['Reference', p.reference_number]],
+      action: 'Confirm payment', icon: 'cash',
+    },
+    onDone: reload,
   });
   const reject = (p) => run(`reject-${p.id}`, `/owner/payments/${p.id}/reject/`, {
-    confirm: 'Reject this payment? It will not count toward the balance.',
+    confirm: { title: 'Reject this payment?', text: 'It will not count toward the balance.', action: 'Reject payment', danger: true },
     body: { reason: reasons[p.id] || '' },
     onDone: reload,
   });

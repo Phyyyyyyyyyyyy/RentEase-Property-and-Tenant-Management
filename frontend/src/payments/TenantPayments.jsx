@@ -21,11 +21,15 @@ export default function TenantPayments() {
   const { run, busyKey, justDone } = useAction();
 
   const payRent = (ledger, amount) => run(`rent-${ledger.tenancy.id}`, `/wallet/rent/${ledger.tenancy.id}/pay/`, {
-    body: { amount }, confirm: `Pay ${peso(amount)} from your wallet?`,
+    body: { amount },
+    confirm: { title: 'Pay your rent from your wallet?', details: [['Amount', peso(amount)]], action: `Pay ${peso(amount)}`, icon: 'wallet' },
     onDone: () => { reload(); reloadWallet(); },
   });
   const payUtility = (bill) => run(`utility-${bill.id}`, `/wallet/utilities/${bill.id}/pay/`, {
-    confirm: `Pay the ${bill.category} bill of ${peso(bill.amount)} from your wallet?`,
+    confirm: {
+      title: `Pay the ${bill.category} bill from your wallet?`, details: [['Amount', peso(bill.amount)]],
+      action: `Pay ${peso(bill.amount)}`, icon: 'wallet',
+    },
     onDone: () => { reload(); reloadWallet(); },
   });
 

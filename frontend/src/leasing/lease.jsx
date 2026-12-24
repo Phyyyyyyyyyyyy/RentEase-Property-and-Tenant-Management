@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useConfirm } from '../shared/context/ConfirmContext';
 import { useFlash } from '../shared/context/FlashContext';
 import { useForm } from '../shared/hooks/useForm';
 import { api } from '../shared/lib/api';
@@ -38,6 +39,7 @@ export function LeaseManager({ lease, unitName, onChange }) {
   const [terminating, setTerminating] = useState(false);
   const renew = useForm({ end_date: '', monthly_rent: '' });
   const deposit = useForm({ deposit: lease.deposit });
+  const ask = useConfirm();
 
   const done = (message) => {
     notify('success', message);
@@ -59,7 +61,11 @@ export function LeaseManager({ lease, unitName, onChange }) {
   };
 
   const terminate = async () => {
-    if (!window.confirm(`Terminate the lease for ${unitName} today? Rent stops after this month and the unit becomes vacant.`)) return;
+    const sure = await ask({
+      title: `Terminate the lease for ${unitName} today?`, text: 'Rent stops after this month and the unit becomes vacant.',
+      action: 'Terminate lease', danger: true,
+    });
+    if (!sure) return;
     setTerminating(true);
     try {
       done((await api(`/owner/leases/${lease.id}/terminate/`, { method: 'POST' })).message);

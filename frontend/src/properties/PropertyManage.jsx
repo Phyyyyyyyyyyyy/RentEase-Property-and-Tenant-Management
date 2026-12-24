@@ -23,9 +23,9 @@ export default function PropertyManage() {
 
   // Deleting is a DELETE request, so it goes through api() directly rather than run()'s POST.
   const remove = (unit) => {
-    const extra = unit.pending_count ? ` Its ${unit.pending_count} pending application(s) will be removed too.` : '';
+    const extra = unit.pending_count ? `Its ${unit.pending_count} pending application(s) will be removed too.` : undefined;
     run(`delete-${unit.id}`, null, {
-      confirm: `Delete ${unit.name}?${extra}`,
+      confirm: { title: `Delete ${unit.name}?`, text: extra, action: 'Delete unit', danger: true },
       request: () => api(`/owner/units/${unit.id}/`, { method: 'DELETE' }),
       onDone: reload,
     });

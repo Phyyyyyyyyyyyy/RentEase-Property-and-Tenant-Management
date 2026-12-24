@@ -69,14 +69,22 @@ function TenancyView({ data, reload, run, busyKey, justDone }) {
   };
 
   const utilityPaid = (bill, method) => run(`utility-${bill.id}`, `/owner/payments/utilities/${bill.id}/paid/`, {
-    confirm: `Did you receive ${peso(bill.amount)} for this ${bill.category.toLowerCase()} bill?`, body: { method }, onDone: reload,
+    confirm: {
+      title: `Did you receive the money for this ${bill.category.toLowerCase()} bill?`,
+      details: [['Amount', peso(bill.amount)], ['Paid by', PAYMENT_METHODS.find(([value]) => value === method)?.[1]]],
+      action: 'Mark paid', icon: 'cash',
+    },
+    body: { method }, onDone: reload,
   });
 
   const review = (p, decision) => {
     const question = {
-      confirm: 'Confirm you received this payment?',
-      reject: 'Reject this payment?',
-      void: `Void this ${peso(p.amount)} payment? Use this only to fix a mistake. It will stop counting toward the balance.`,
+      confirm: { title: 'Did you receive this payment?', details: [['Amount', peso(p.amount)]], action: 'Confirm payment', icon: 'cash' },
+      reject: { title: 'Reject this payment?', text: 'It will not count toward the balance.', action: 'Reject payment', danger: true },
+      void: {
+        title: `Void this ${peso(p.amount)} payment?`, text: 'Use this only to fix a mistake. It will stop counting toward the balance.',
+        action: 'Void payment', danger: true,
+      },
     }[decision];
     run(`${decision}-${p.id}`, `/owner/payments/${p.id}/${decision}/`, { confirm: question, onDone: reload });
   };

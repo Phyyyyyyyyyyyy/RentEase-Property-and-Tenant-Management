@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { useFlash } from '../context/FlashContext';
 import { api } from '../lib/api';
 
 /**
- * A one-click request (withdraw, approve, confirm, delete…) with an optional confirm() prompt.
+ * A one-click request (withdraw, approve, confirm, delete…) with an optional question first
+ * (`confirm`, see ConfirmContext).
  * Shows the server's message, refreshes the sidebar badges, then calls onDone.
  * `busyKey` tells which button is working, so only that one shows a spinner.
  * `justDone(id)` is true for a moment after an action on that row succeeded, so the
@@ -17,11 +19,12 @@ export function useAction() {
   useEffect(() => () => clearTimeout(doneTimer.current), []);
   const inFlight = useRef(false);
   const { notify } = useFlash();
+  const ask = useConfirm();
   const { refreshBadges } = useAuth();
 
   const run = async (key, path, { confirm: question, body, request, onDone } = {}) => {
     if (inFlight.current) return; // a click while another action is still running
-    if (question && !window.confirm(question)) return;
+    if (question && !(await ask(question))) return;
     inFlight.current = true;
     setBusyKey(key);
     try {

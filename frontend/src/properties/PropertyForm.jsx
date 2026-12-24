@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { usePageTitle } from '../shared/components/AppLayout';
 import { BackLink, BusyButton, Field, FormErrors, LoadError, PageSkeleton } from '../shared/components/ui';
 import { useAuth } from '../shared/context/AuthContext';
+import { useConfirm } from '../shared/context/ConfirmContext';
 import { useFlash } from '../shared/context/FlashContext';
 import { useApi } from '../shared/hooks/useApi';
 import { useForm } from '../shared/hooks/useForm';
@@ -28,6 +29,7 @@ function EditProperty({ id }) {
 function PropertyForm({ property }) {
   usePageTitle('My Properties', property ? `Edit ${property.name}` : 'Add property');
   const { flash, notify } = useFlash();
+  const ask = useConfirm();
   const { refreshBadges } = useAuth();
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);
@@ -47,7 +49,12 @@ function PropertyForm({ property }) {
   };
 
   const onDelete = async () => {
-    if (!window.confirm(`Delete ${property.name} and all its units and pending applications? This cannot be undone. (Properties with tenants or payment records can't be deleted.)`)) return;
+    const sure = await ask({
+      title: `Delete ${property.name}?`,
+      text: "All its units and pending applications are deleted too. This cannot be undone. Properties with tenants or payment records can't be deleted.",
+      action: 'Delete property', danger: true,
+    });
+    if (!sure) return;
     setDeleting(true);
     try {
       const data = await api(`/owner/properties/${property.id}/`, { method: 'DELETE' });
