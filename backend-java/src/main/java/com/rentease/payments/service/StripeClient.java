@@ -29,6 +29,8 @@ import tools.jackson.databind.json.JsonMapper;
 public class StripeClient implements CardCheckout {
     private static final Logger log = LoggerFactory.getLogger(StripeClient.class);
     static final String API = "https://api.stripe.com";
+    /** The API version this code was written for, so later changes at Stripe don't affect it. */
+    static final String VERSION = "2026-12-16.endive";
     static final String CHECKOUT_PAGE = "https://checkout.stripe.com/";
     /** sk_test_ (secret), rk_test_ (restricted) and rkcs_test_ (a temporary Stripe CLI sandbox). */
     private static final Pattern TEST_KEY = Pattern.compile("^(sk|rk|rkcs)_test_\\w+$");
@@ -62,7 +64,7 @@ public class StripeClient implements CardCheckout {
     public Session create(long amount, String reference, String successUrl, String cancelUrl) {
         Map<String, String> form = new LinkedHashMap<>();
         form.put("mode", "payment");
-        form.put("payment_method_types[0]", "card");
+        form.put("allowed_payment_method_types[0]", "card");
         form.put("line_items[0][quantity]", "1");
         form.put("line_items[0][price_data][currency]", "php");
         form.put("line_items[0][price_data][unit_amount]", String.valueOf(amount));
@@ -91,7 +93,7 @@ public class StripeClient implements CardCheckout {
 
     private HttpRequest.Builder request(String path) {
         return HttpRequest.newBuilder(URI.create(api + path)).timeout(Duration.ofSeconds(20))
-            .header("Authorization", "Bearer " + key);
+            .header("Authorization", "Bearer " + key).header("Stripe-Version", VERSION);
     }
 
     /** The checkout Stripe answers with, or null on a 404. */
@@ -115,9 +117,10 @@ public class StripeClient implements CardCheckout {
         }
         if (response.statusCode() == 404) return null;
         if (response.statusCode() / 100 != 2) {
-            // Stripe's error type and code only: its message can quote part of the key.
-            log.warn("Stripe error {}: {} {}", response.statusCode(), json.path("error").path("type").asString(""),
-                json.path("error").path("code").asString(""));
+            // Not Stripe's message: it can quote part of the key.
+            JsonNode error = json.path("error");
+            log.warn("Stripe error {}: {} {} {}", response.statusCode(), error.path("type").asString(""),
+                error.path("code").asString(""), error.path("param").asString(""));
             throw unavailable();
         }
         String id = json.path("id").asString("");

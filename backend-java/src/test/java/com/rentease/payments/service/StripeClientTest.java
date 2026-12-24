@@ -32,6 +32,7 @@ class StripeClientTest {
     private String request;
     private String sent;
     private String authorization;
+    private String version;
 
     @BeforeEach
     void startStandIn() throws IOException {
@@ -39,6 +40,7 @@ class StripeClientTest {
         server.createContext("/", exchange -> {
             request = exchange.getRequestMethod() + " " + exchange.getRequestURI();
             authorization = exchange.getRequestHeaders().getFirst("Authorization");
+            version = exchange.getRequestHeaders().getFirst("Stripe-Version");
             sent = URLDecoder.decode(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8), StandardCharsets.UTF_8);
             byte[] body = answer.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, body.length);
@@ -73,7 +75,8 @@ class StripeClientTest {
         assertFalse(s.paid());
         assertEquals("POST /v1/checkout/sessions", request);
         assertEquals("Bearer sk_test_abc123", authorization);
-        for (String part : new String[] {"mode=payment", "payment_method_types[0]=card", "[currency]=php", "[unit_amount]=800000",
+        assertEquals(StripeClient.VERSION, version);
+        for (String part : new String[] {"mode=payment", "&allowed_payment_method_types[0]=card", "[currency]=php", "[unit_amount]=800000",
             "client_reference_id=7", "success_url=http://site/payments?card=done"}) {
             assertTrue(sent.contains(part), part + " in " + sent);
         }
