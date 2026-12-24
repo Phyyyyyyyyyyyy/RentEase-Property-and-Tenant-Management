@@ -73,6 +73,13 @@ public class PaymentsController {
         return ResponseEntity.status(201).body(Map.of("message", payments.record(Ids.parse(id), user, body.form())));
     }
 
+    /** Record that a utility bill was paid outside the app. */
+    @Endpoint(roles = {"owner", "manager"})
+    @PostMapping("/api/owner/payments/utilities/{id}/paid/")
+    public Map<String, Object> utilityPaid(@PathVariable String id, @CurrentUser User user, RequestData body) {
+        return Map.of("message", payments.recordUtilityPaid(Ids.parse(id), user, body.form()));
+    }
+
     /** confirm or reject a pending payment, or void a confirmed one. */
     @Endpoint(roles = {"owner", "manager"})
     @PostMapping("/api/owner/payments/{id}/{decision}/")

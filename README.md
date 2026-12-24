@@ -111,6 +111,7 @@ Environment variables:
 - `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (recommended): on every start, creates that admin account if it's missing, or sets its password if it exists (so it also recovers a locked-out admin). The password must pass the normal password rules; the log says what happened.
 - `SEED_DEMO_DATA=true` (optional): create the demo accounts and properties on startup. Also set `DEMO_PASSWORD` to something private, or anyone who reads this README can sign in as `admin`.
 - `SENTRY_DSN` (optional): sends an alert through [Sentry](https://sentry.io) when the server hits an unexpected error. Copy it from Sentry's **Project Settings > Client Keys (DSN)**. Only the type of error and where in the code it happened are sent. Leave it unset to turn alerts off.
+- `MOCK_WALLET` (optional): `true` turns on the test wallet (pretend GCash/Maya top-ups that can pay rent and bills). **It's off by default whenever `DATABASE_URL` is set or the app runs on Render**, so test credits can't settle real rent; past wallet activity stays visible, and owners record payments under Rent Payments. With the local database it's on by default.
 - Don't set `PORT`, `HOST`, `COOKIE_SECURE`, or `TRUST_PROXY` on Render; the app sets them correctly by itself there.
 
 To try the production build locally without Docker: `npm run build` in `frontend/`, `./mvnw package` in `backend-java/`, then `java -jar backend-java/target/rentease-api.jar` from the repository root, and open http://127.0.0.1:8000/.

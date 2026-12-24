@@ -33,7 +33,8 @@ export default function Terms() {
         <p>
           The wallet is a sandbox for testing. Its balance is made of test credits with no cash value: top-ups don't
           take real money, and a wallet balance can't be withdrawn. A payment counts toward your rent only as
-          recorded in RentEase.
+          recorded in RentEase. While the wallet is turned off, past activity stays visible but it can't be topped up
+          or used to pay.
         </p>
 
         <h2>Acceptable use</h2>

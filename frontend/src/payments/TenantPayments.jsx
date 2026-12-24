@@ -2,18 +2,20 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { usePageTitle } from '../shared/components/AppLayout';
 import Icon from '../shared/components/Icon';
-import { balanceTone, MonthsTable, PaymentStatus, ReceiptLink } from './payments';
+import { balanceTone, MonthsTable, PaymentStatus, ReceiptLink, WalletOffNotice } from './payments';
 import { BusyButton, EmptyState, Field, FormErrors, LoadError, PageHeader, PageSkeleton } from '../shared/components/ui';
 import { LeaseSummary } from '../leasing/lease';
 import { useAction } from '../shared/hooks/useAction';
 import { useApi } from '../shared/hooks/useApi';
 import { useForm } from '../shared/hooks/useForm';
 import { api } from '../shared/lib/api';
+import { useAuth } from '../shared/context/AuthContext';
 import { useFlash } from '../shared/context/FlashContext';
 import { formatDate, peso, plural, positive } from '../shared/lib/format';
 
 export default function TenantPayments() {
   usePageTitle('Rent & Payments', 'Rent & payments');
+  const { walletOn } = useAuth();
   const { data, error, reload } = useApi('/payments/');
   const { data: wallet, error: walletError, reload: reloadWallet } = useApi('/wallet/');
   const { run, busyKey, justDone } = useAction();
@@ -30,21 +32,24 @@ export default function TenantPayments() {
   return (
     <div className="grid gap-6">
       <PageHeader title="Rent & payments"
-        text="Pay rent and utility bills instantly from your RentEase sandbox wallet. Payments are recorded with a receipt and notify your owner." />
+        text={walletOn
+          ? 'Pay rent and utility bills instantly from your RentEase sandbox wallet. Payments are recorded with a receipt and notify your owner.'
+          : 'Your rent, bills, payments and receipts. You get a receipt when your owner records a payment.'} />
 
       {error && <LoadError error={error} />}
       {!data && !error && <PageSkeleton />}
       {data && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white p-4">
+          {!walletOn && <WalletOffNotice role="tenant" />}
+          {walletOn && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white p-4">
             <div><span className="text-xs font-bold uppercase tracking-wider text-slate-500">Wallet balance</span>
               <strong className="ml-3 text-xl text-slate-900">{wallet ? peso(wallet.balance) : walletError ? 'Unavailable' : 'Loading…'}</strong>
               {!walletError && <span className="ml-2 text-xs font-semibold text-accent-700">Sandbox</span>}
               {walletError && <p className="m-0 mt-1 text-xs text-red-700">{walletError.message} The API may need a restart after updating. <button type="button" onClick={reloadWallet} className="cursor-pointer border-0 bg-transparent p-0 font-bold text-brand underline">Retry</button></p>}
             </div>
             <Link to="/wallet" className="secondary-button">Cash in / manage wallet</Link>
-          </div>
-          {data.ledgers.map((ledger) => <LedgerCard key={ledger.tenancy.id} ledger={ledger} wallet={wallet}
+          </div>}
+          {data.ledgers.map((ledger) => <LedgerCard key={ledger.tenancy.id} ledger={ledger} wallet={wallet} walletOn={walletOn}
             onPay={(amount) => payRent(ledger, amount)} busy={busyKey === `rent-${ledger.tenancy.id}`} />)}
           {data.ledgers.length === 0 && (data.utilities?.length || 0) === 0 && (
             <EmptyState icon="wallet" title="No rent to pay yet"
@@ -60,6 +65,7 @@ export default function TenantPayments() {
                 <div><strong className="block text-sm text-slate-900">{bill.category} · {peso(bill.amount)}</strong>
                   <span className="text-xs text-slate-500">{bill.where} · Due {formatDate(bill.due_date, 'M j, Y')}{bill.description && ` · ${bill.description}`}</span></div>
                 {bill.status === 'paid' ? <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">Paid</span>
+                  : !walletOn ? <span className="rounded-full bg-accent-50 px-2 py-1 text-xs font-bold text-accent-700">Unpaid</span>
                   : <div className="flex items-center gap-3"><BusyButton type="button" disabled={!wallet || Number(wallet.balance) < Number(bill.amount)}
                     busy={busyKey === `utility-${bill.id}`} busyText="Paying…" onClick={() => payUtility(bill)}
                     className="primary-button">Pay {peso(bill.amount)}</BusyButton>
@@ -68,7 +74,7 @@ export default function TenantPayments() {
             </ul>
           </section>}
 
-          {data.ledgers.some((ledger) => ledger.active) && <TenantChargeForm ledgers={data.ledgers.filter((ledger) => ledger.active)} wallet={wallet}
+          {walletOn && data.ledgers.some((ledger) => ledger.active) && <TenantChargeForm ledgers={data.ledgers.filter((ledger) => ledger.active)} wallet={wallet}
             onDone={() => { reload(); reloadWallet(); }} />}
 
           {data.history.length > 0 && (
@@ -100,7 +106,7 @@ export default function TenantPayments() {
   );
 }
 
-function LedgerCard({ ledger, wallet, onPay, busy }) {
+function LedgerCard({ ledger, wallet, walletOn, onPay, busy }) {
   const t = ledger.tenancy;
   const owner = t.owner;
   const balance = positive(ledger.balance);
@@ -129,7 +135,7 @@ function LedgerCard({ ledger, wallet, onPay, busy }) {
         </div>
       </div>
 
-      {ledger.active && <div className="grid gap-2 rounded-xl bg-slate-50 p-4">
+      {walletOn && ledger.active && <div className="grid gap-2 rounded-xl bg-slate-50 p-4">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Rent payment amount (₱)">
             <input type="number" min="1" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} className="max-w-48" />

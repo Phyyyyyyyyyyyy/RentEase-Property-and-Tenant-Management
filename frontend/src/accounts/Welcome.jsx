@@ -25,11 +25,14 @@ const NEXT_STEPS = {
   ],
 };
 
+/** Replaces the wallet step when the test wallet is turned off. */
+const RENT_STEP = { to: '/payments', icon: 'receipt', title: 'Keep track of your rent', text: 'Once you have a lease, your bills, balance and receipts appear here.' };
+
 /** Shown once, right after sign-up: a thank-you and the next steps for the new account's role. */
 export default function Welcome() {
   usePageTitle('Welcome');
-  const { user } = useAuth();
-  const steps = NEXT_STEPS[user.role] || [];
+  const { user, walletOn } = useAuth();
+  const steps = (NEXT_STEPS[user.role] || []).map((step) => (step.to === '/wallet' && !walletOn ? RENT_STEP : step));
 
   return (
     <section className="mx-auto grid max-w-3xl gap-6 py-4">

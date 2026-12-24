@@ -1,5 +1,7 @@
 package com.rentease.payments.repository;
 
+import static com.rentease.properties.repository.PropertyRepository.runs;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -43,6 +45,15 @@ public class UtilityBillRepository {
             JOIN properties p ON p.id = u.property_id WHERE b.id = ? AND a.tenant_id = ?""", id, tenantId));
     }
 
+    /** View: a bill on a property the user owns or manages, with tenant_id. */
+    public Optional<Row> findRunBill(long id, long userId) {
+        return Optional.ofNullable(db.get("""
+            SELECT b.*, a.tenant_id, u.name AS unit_name, p.name AS property_name
+            FROM utility_bills b JOIN applications a ON a.id = b.tenancy_id JOIN units u ON u.id = a.unit_id
+            JOIN properties p ON p.id = u.property_id WHERE b.id = ?""" + " AND " + runs("p"),
+            id, userId, userId));
+    }
+
     /** The bill, locked until the transaction ends (call inside db.tx). */
     public Optional<UtilityBill> lock(long id) {
         return Optional.ofNullable(UtilityBill.from(db.get("SELECT * FROM utility_bills WHERE id = ? FOR UPDATE", id)));
@@ -58,5 +69,10 @@ public class UtilityBillRepository {
     public void markPaid(long id, long paymentId, String at) {
         db.run("UPDATE utility_bills SET status = 'paid', payment_id = ?, paid_at = ? WHERE id = ? AND status = 'unpaid'",
             paymentId, at, id);
+    }
+
+    /** Makes the bill this payment settled unpaid again (the payment was voided). */
+    public void reopen(long paymentId) {
+        db.run("UPDATE utility_bills SET status = 'unpaid', payment_id = NULL, paid_at = NULL WHERE payment_id = ?", paymentId);
     }
 }

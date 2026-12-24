@@ -51,6 +51,7 @@ public class AccountsController {
         sessions.ensureCsrfCookie(req, res);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("user", user != null ? Users.userJson(user) : null);
+        body.put("mock_wallet", config.mockWallet);
         return body;
     }
 

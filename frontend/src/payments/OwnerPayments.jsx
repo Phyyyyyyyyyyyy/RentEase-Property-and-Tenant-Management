@@ -26,7 +26,7 @@ export default function OwnerPayments() {
   return (
     <div className="grid grid-cols-1 gap-6">
       <PageHeader title="Rent payments"
-        text="Track tenant balances and payment receipts. Wallet payments are credited instantly; you can still record offline payments here.">
+        text="Track tenant balances and payment receipts. Open a tenant to record money you received.">
         {data && (
           <div className="rounded-xl bg-slate-50 px-4 py-2.5 text-right">
             <span className="block text-xs font-bold uppercase tracking-wider text-slate-400">Outstanding</span>
@@ -42,7 +42,7 @@ export default function OwnerPayments() {
           {data.pending.length > 0 && (
             <section className="grid gap-3">
               <h2 className="m-0 text-base font-bold text-slate-900">Older manual payments to review</h2>
-              <p className="m-0 -mt-1 text-xs text-slate-500">These are submissions created before wallet payments were enabled.</p>
+              <p className="m-0 -mt-1 text-xs text-slate-500">These are submissions tenants sent in the past.</p>
               {data.pending.map((p) => (
                 <article key={p.id} className={`grid gap-4 rounded-2xl border border-accent-200 bg-white p-5 lg:grid-cols-[1fr_auto] lg:items-center${justDone(p.id) ? ' row-done' : ''}`}>
                   <div className="flex min-w-0 gap-4">

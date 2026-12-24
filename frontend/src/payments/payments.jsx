@@ -1,6 +1,18 @@
 import { Link } from 'react-router';
 import { formatDate, peso, positive } from '../shared/lib/format';
 
+/** Shown in place of the wallet's buttons when the test wallet is turned off. */
+export function WalletOffNotice({ role }) {
+  return (
+    <div className="form-alert info" role="note">
+      <strong>The test wallet is turned off.</strong>{' '}
+      {role === 'tenant'
+        ? "Please pay your owner directly. They will record it, and your receipt will appear in your payment history."
+        : 'Past activity stays here. Record the money you receive under Rent Payments.'}
+    </div>
+  );
+}
+
 export function PaymentStatus({ payment }) {
   if (payment.status === 'pending') {
     return <span className="rounded-full bg-accent-50 px-2 py-0.5 text-xs font-bold text-accent-700">Awaiting confirmation</span>;
