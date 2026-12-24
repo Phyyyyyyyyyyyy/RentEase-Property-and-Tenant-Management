@@ -24,7 +24,7 @@ export default function OwnerPayments() {
   });
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <PageHeader title="Rent payments"
         text="Track tenant balances and payment receipts. Wallet payments are credited instantly; you can still record offline payments here.">
         {data && (

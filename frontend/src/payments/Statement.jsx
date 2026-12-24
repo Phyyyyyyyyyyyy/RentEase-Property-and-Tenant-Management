@@ -19,7 +19,7 @@ export default function Statement() {
   const back = user.role === 'tenant' ? '/payments' : `/owner/payments/tenancy/${s.tenancy_id}`;
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-4">
+    <div className="mx-auto grid w-full max-w-4xl grid-cols-1 gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <BackLink to={back}>Back</BackLink>
         <div className="flex gap-2">

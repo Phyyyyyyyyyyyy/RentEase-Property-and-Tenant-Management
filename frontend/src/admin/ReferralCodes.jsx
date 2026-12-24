@@ -14,7 +14,7 @@ export default function ReferralCodes() {
   const { data, error, reload } = useApi('/admin/referral-codes/');
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <PageHeader title="Referral codes"
         text="People need a referral code to create an account. Each code gives one role and works until you disable it." />
       {error && <LoadError error={error} />}
@@ -97,7 +97,7 @@ function CodeList({ codes, onChange }) {
   }
   return (
     <section className="panel">
-      <div className="table-wrap">
+      <div className="table-wrap relative">
         <table className="compact-table">
           <thead><tr><th>Code</th><th>Creates</th><th>Label</th><th>Accounts</th><th>Status</th><th>Created</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
